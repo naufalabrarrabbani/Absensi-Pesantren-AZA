@@ -10,114 +10,213 @@ if (!isset($_SESSION['level'])) {
 }
 
 $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * from aplikasi"));
+
+// Get all subjects
+$mapel_query = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM mata_pelajaran ORDER BY kode_mapel ASC, nama_mapel ASC");
+$total_mapel = $mapel_query ? mysqli_num_rows($mapel_query) : 0;
+$kode_result = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT COUNT(DISTINCT kode_mapel) AS c FROM mata_pelajaran");
+$total_kode = $kode_result ? mysqli_fetch_array($kode_result)['c'] : 0;
+$guru_result = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT COUNT(DISTINCT mata_pelajaran) AS c FROM guru WHERE mata_pelajaran IS NOT NULL AND mata_pelajaran <> ''");
+$total_dipakai = $guru_result ? mysqli_fetch_array($guru_result)['c'] : 0;
 ?>
 <!doctype html>
-<html class="no-js" lang="en">
-
+<html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>Master Data Mata Pelajaran - <?= $d_aplikasi['nama_aplikasi']; ?></title>
-    <meta name="description" content="Master Data Mata Pelajaran">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    
-    <link rel="apple-touch-icon" href="apple-icon.png">
-    <link rel="shortcut icon" href="favicon.ico">
+    <title><?= $d_aplikasi['nama_aplikasi']; ?> - Master Data Mata Pelajaran</title>
 
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- DataTables CSS -->
     <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
-    
+
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
+            font-family: 'Poppins', sans-serif;
+            background-color: #F8F8FA;
+            overflow-x: hidden;
         }
 
-        .main-wrapper {
-            background: rgba(255, 255, 255, 0.95);
-            min-height: 100vh;
-            backdrop-filter: blur(10px);
+        .sidebar {
+            background-color: #fff;
+            padding: 50px 20px;
+            height: 100vh;
+            overflow-y: scroll;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            width: 260px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
         }
 
-        .header-modern {
+        .sidebar-logo {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-decoration: none;
+            margin-bottom: 30px;
+            flex-direction: column;
+        }
+
+        .sidebar-logo img {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            object-fit: cover;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-logo span {
+            font-weight: 700;
+            font-size: 16px;
+            color: #121F3E;
+            text-align: center;
+        }
+
+        .sidebar-title {
+            font-weight: 400;
+            font-size: 14px;
+            color: #ABB3C4;
+            margin: 40px 0 12px 0;
+        }
+
+        .sidebar-item {
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            height: 46px;
+            border-radius: 16px;
+            padding: 0 16px;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+            color: #121F3E;
+        }
+
+        .sidebar-item:hover {
+            background: #f8f9fa;
+            color: #121F3E;
+            text-decoration: none;
+        }
+
+        .sidebar-item.active {
+            background: #4640DE;
+            color: #fff;
+        }
+
+        .sidebar-item i {
+            width: 18px;
+            margin-right: 20px;
+            font-size: 18px;
+        }
+
+        .main-content {
+            margin-left: 260px;
+            padding: 50px 40px;
+        }
+
+        .page-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 20px 0;
+            padding: 30px;
+            border-radius: 20px;
             margin-bottom: 30px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
         }
 
-        .card-modern {
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        .stats-card {
             background: white;
-            margin-bottom: 30px;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
         }
 
-        .card-header-modern {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 15px 15px 0 0 !important;
-            padding: 20px;
-            border: none;
+        .stats-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stats-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #121F3E;
+        }
+
+        .stats-label {
+            color: #ABB3C4;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .data-card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
         }
 
         .btn-modern {
-            border-radius: 25px;
-            padding: 10px 25px;
+            border-radius: 12px;
+            padding: 10px 20px;
             font-weight: 500;
+            border: none;
             transition: all 0.3s ease;
+        }
+
+        .btn-modern:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-modern.primary {
+            background: #4640DE;
+            color: white;
+        }
+
+        .btn-modern.success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-modern.warning {
+            background: #FF9800;
+            color: white;
+        }
+
+        .btn-modern.danger {
+            background: #F44336;
+            color: white;
+        }
+
+        .form-control {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+        }
+
+        .form-control:focus {
+            border-color: #4640DE;
+            box-shadow: 0 0 0 0.2rem rgba(70, 64, 222, 0.25);
+        }
+
+        .modal-content {
+            border-radius: 20px;
             border: none;
         }
 
-        .btn-primary-modern {
+        .modal-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-        }
-
-        .btn-primary-modern:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        .btn-success-modern {
-            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-            color: white;
-        }
-
-        .btn-danger-modern {
-            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
-            color: white;
-        }
-
-        .form-modern {
-            border: 2px solid #e9ecef;
-            border-radius: 10px;
-            padding: 12px 15px;
-            transition: all 0.3s ease;
-            background: white;
-        }
-
-        .form-modern:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-            outline: none;
-        }
-
-        .form-label-modern {
-            font-weight: 600;
-            color: #495057;
-            margin-bottom: 8px;
+            border-radius: 20px 20px 0 0;
         }
 
         .table-modern {
-            border-radius: 10px;
+            border-radius: 12px;
             overflow: hidden;
             box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
         }
@@ -127,195 +226,285 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
             color: white;
         }
 
-        .modal-modern .modal-content {
-            border-radius: 15px;
+        .table-modern th {
             border: none;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            font-weight: 600;
         }
 
-        .alert-modern {
-            border-radius: 10px;
+        .table-modern td {
             border: none;
-            padding: 15px 20px;
+            padding: 15px;
+            vertical-align: middle;
         }
 
-        .badge-modern {
-            padding: 8px 12px;
+        .table-modern tbody tr {
+            border-bottom: 1px solid #f8f9fa;
+        }
+
+        .table-modern tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .badge-status {
+            padding: 6px 12px;
             border-radius: 20px;
+            font-size: 12px;
             font-weight: 500;
+        }
+
+        .badge-aktif {
+            background-color: #e8f5e8;
+            color: #4CAF50;
+        }
+
+        .badge-nonaktif {
+            background-color: #ffebee;
+            color: #F44336;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+        }
+
+        .action-buttons .btn {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+        }
+    
+        .badge-kode {
+            background-color: #eceafc;
+            color: #4640DE;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
         }
     </style>
 </head>
-
 <body>
-    <div class="main-wrapper">
-        <!-- Header -->
-        <div class="header-modern">
-            <div class="container">
-                <div class="row align-items-center">
-                    <div class="col-md-6">
-                        <h2 class="mb-0">
-                            <i class="fas fa-book-open me-2"></i>
-                            Master Data Mata Pelajaran
-                        </h2>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <a href="#" class="sidebar-logo">
+            <img src="../images/logo smp.png" alt="Logo">
+            <span><?= $d_aplikasi['nama_aplikasi']; ?></span>
+        </a>
+
+        <h5 class="sidebar-title">Daily Use</h5>
+        <a href="home_modern.php" class="sidebar-item">
+            <i class="fas fa-th"></i>
+            <span>Overview</span>
+        </a>
+        <a href="karyawan_modern.php" class="sidebar-item">
+            <i class="fas fa-users"></i>
+            <span>Siswa</span>
+        </a>
+        <a href="guru_modern.php" class="sidebar-item">
+            <i class="fas fa-chalkboard-teacher"></i>
+            <span>Guru</span>
+        </a>
+        <a href="absensi_modern.php" class="sidebar-item">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Absensi Siswa</span>
+        </a>
+        <a href="absensi_guru_modern.php" class="sidebar-item">
+            <i class="fas fa-calendar-check"></i>
+            <span>Absensi Guru</span>
+        </a>
+
+        <h5 class="sidebar-title">Master Data</h5>
+        <a href="kelas_modern.php" class="sidebar-item">
+            <i class="fas fa-school"></i>
+            <span>Kelas</span>
+        </a>
+        <a href="mata_pelajaran_modern.php" class="sidebar-item active">
+            <i class="fas fa-book"></i>
+            <span>Mata Pelajaran</span>
+        </a>
+        <a href="area_modern.php" class="sidebar-item">
+            <i class="fas fa-map-marker-alt"></i>
+            <span>Area</span>
+        </a>
+        <a href="generate_qr.php" class="sidebar-item">
+            <i class="fas fa-qrcode"></i>
+            <span>Generate QR</span>
+        </a>
+
+        <h5 class="sidebar-title">Others</h5>
+        <a href="setting_modern.php" class="sidebar-item">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+        <a href="../controllers/logout.php" class="sidebar-item">
+            <i class="fas fa-sign-out-alt"></i>
+            <span>Logout</span>
+        </a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="mb-0">
+                <i class="fas fa-book me-3"></i>Master Data Mata Pelajaran
+            </h1>
+            <p class="mb-0 mt-2">Kelola daftar mata pelajaran yang digunakan pada data guru</p>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <?php if (isset($_GET['success'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i><?= htmlspecialchars(base64_decode($_GET['success'])); ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
+
+        <?php if (isset($_GET['error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-circle me-2"></i><?= htmlspecialchars(base64_decode($_GET['error'])); ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
+
+        <!-- Statistics Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stats-number"><?= $total_mapel; ?></div>
+                            <div class="stats-label">Total Mata Pelajaran</div>
+                        </div>
+                        <div class="text-primary"><i class="fas fa-book fa-2x"></i></div>
                     </div>
-                    <div class="col-md-6 text-end">
-                        <a href="karyawan_modern.php" class="btn btn-light btn-modern">
-                            <i class="fas fa-arrow-left me-2"></i>Kembali
-                        </a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stats-number"><?= $total_kode; ?></div>
+                            <div class="stats-label">Kode Unik</div>
+                        </div>
+                        <div class="text-success"><i class="fas fa-code fa-2x"></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stats-number"><?= $total_dipakai; ?></div>
+                            <div class="stats-label">Dipakai pada Data Guru</div>
+                        </div>
+                        <div class="text-warning"><i class="fas fa-chalkboard-teacher fa-2x"></i></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="container">
-            <!-- Alert Messages -->
-            <?php if (isset($_GET['success'])): ?>
-                <div class="alert alert-success alert-modern alert-dismissible fade show" role="alert">
-                    <i class="fas fa-check-circle me-2"></i>
-                    <?= base64_decode($_GET['success']); ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            <?php endif; ?>
-
-            <?php if (isset($_GET['error'])): ?>
-                <div class="alert alert-danger alert-modern alert-dismissible fade show" role="alert">
-                    <i class="fas fa-exclamation-circle me-2"></i>
-                    <?= base64_decode($_GET['error']); ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            <?php endif; ?>
-
-            <!-- Add Form Card -->
-            <div class="card card-modern">
-                <div class="card-header card-header-modern">
-                    <h5 class="mb-0">
-                        <i class="fas fa-plus-circle me-2"></i>
-                        Tambah Mata Pelajaran Baru
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <form action="controller/mata_pelajaran_simpan.php" method="POST" id="addMapelForm">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="kode_mapel" class="form-label form-label-modern">
-                                        <i class="fas fa-code me-1"></i>
-                                        Kode Mata Pelajaran
-                                    </label>
-                                    <input type="text" class="form-control form-modern" id="kode_mapel" name="kode_mapel" 
-                                           placeholder="Contoh: MTK, IPA, IPS" maxlength="10" required>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="nama_mapel" class="form-label form-label-modern">
-                                        <i class="fas fa-book me-1"></i>
-                                        Nama Mata Pelajaran
-                                    </label>
-                                    <input type="text" class="form-control form-modern" id="nama_mapel" name="nama_mapel" 
-                                           placeholder="Contoh: Matematika, Ilmu Pengetahuan Alam" maxlength="100" required>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="text-end">
-                            <button type="reset" class="btn btn-secondary btn-modern me-2">
-                                <i class="fas fa-undo me-1"></i>Reset
-                            </button>
-                            <button type="submit" class="btn btn-primary-modern btn-modern">
-                                <i class="fas fa-save me-1"></i>Simpan
-                            </button>
-                        </div>
-                    </form>
-                </div>
+        <!-- Data Card -->
+        <div class="data-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="mb-0">
+                    <i class="fas fa-list me-2"></i>Daftar Mata Pelajaran
+                </h3>
+                <button class="btn btn-modern primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                    <i class="fas fa-plus me-2"></i>Tambah Mata Pelajaran
+                </button>
             </div>
 
-            <!-- Data Table Card -->
-            <div class="card card-modern">
-                <div class="card-header card-header-modern">
-                    <h5 class="mb-0">
-                        <i class="fas fa-list me-2"></i>
-                        Daftar Mata Pelajaran
-                    </h5>
+            <div class="table-responsive">
+                <table class="table table-modern" id="mapelTable">
+                    <thead>
+                        <tr>
+                            <th width="5%">#</th>
+                            <th width="20%">Kode</th>
+                            <th width="55%">Nama Mata Pelajaran</th>
+                            <th width="20%">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $no = 1;
+                        if ($mapel_query && mysqli_num_rows($mapel_query) > 0) {
+                            while ($row = mysqli_fetch_array($mapel_query)) {
+                                $kode = htmlspecialchars($row['kode_mapel'], ENT_QUOTES);
+                                $nama = htmlspecialchars($row['nama_mapel'], ENT_QUOTES);
+                                echo "<tr>";
+                                echo "<td>" . $no++ . "</td>";
+                                echo "<td><span class='badge-kode'>" . $kode . "</span></td>";
+                                echo "<td>" . $nama . "</td>";
+                                echo "<td><div class='action-buttons'>";
+                                echo "<button class='btn btn-warning btn-edit' data-id='" . (int)$row['id'] . "' data-kode='" . $kode . "' data-nama='" . $nama . "' title='Edit'><i class='fas fa-edit'></i></button>";
+                                echo "<button class='btn btn-danger btn-delete' data-id='" . (int)$row['id'] . "' data-nama='" . $nama . "' title='Hapus'><i class='fas fa-trash'></i></button>";
+                                echo "</div></td>";
+                                echo "</tr>";
+                            }
+                        }
+                        ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Modal -->
+    <div class="modal fade" id="addModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus-circle me-2"></i>Tambah Mata Pelajaran</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover table-modern" id="mapelTable">
-                            <thead>
-                                <tr>
-                                    <th width="5%">#</th>
-                                    <th width="20%">Kode</th>
-                                    <th width="55%">Nama Mata Pelajaran</th>
-                                    <th width="20%">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php
-                                $no = 1;
-                                $query = "SELECT * FROM mata_pelajaran ORDER BY kode_mapel ASC";
-                                $result = mysqli_query($GLOBALS["___mysqli_ston"], $query);
-                                
-                                if (mysqli_num_rows($result) > 0) {
-                                    while ($row = mysqli_fetch_array($result)) {
-                                        echo "<tr>";
-                                        echo "<td>" . $no++ . "</td>";
-                                        echo "<td><span class='badge bg-primary badge-modern'>" . htmlspecialchars($row['kode_mapel']) . "</span></td>";
-                                        echo "<td>" . htmlspecialchars($row['nama_mapel']) . "</td>";
-                                        echo "<td>";
-                                        echo "<button class='btn btn-success-modern btn-modern btn-sm me-1' onclick='editMapel(" . $row['id'] . ", \"" . htmlspecialchars($row['kode_mapel']) . "\", \"" . htmlspecialchars($row['nama_mapel']) . "\")'>";
-                                        echo "<i class='fas fa-edit'></i>";
-                                        echo "</button>";
-                                        echo "<button class='btn btn-danger-modern btn-modern btn-sm' onclick='deleteMapel(" . $row['id'] . ", \"" . htmlspecialchars($row['nama_mapel']) . "\")'>";
-                                        echo "<i class='fas fa-trash'></i>";
-                                        echo "</button>";
-                                        echo "</td>";
-                                        echo "</tr>";
-                                    }
-                                } else {
-                                    echo "<tr><td colspan='4' class='text-center'>Belum ada data mata pelajaran</td></tr>";
-                                }
-                                ?>
-                            </tbody>
-                        </table>
+                <form action="controller/mata_pelajaran_simpan.php" method="POST" id="addMapelForm">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="kode_mapel" class="form-label">Kode Mata Pelajaran</label>
+                            <input type="text" class="form-control" id="kode_mapel" name="kode_mapel"
+                                   placeholder="Contoh: MTK, IPA, IPS" maxlength="10" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="nama_mapel" class="form-label">Nama Mata Pelajaran</label>
+                            <input type="text" class="form-control" id="nama_mapel" name="nama_mapel"
+                                   placeholder="Contoh: Matematika" maxlength="100" required>
+                        </div>
                     </div>
-                </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-modern primary"><i class="fas fa-save me-1"></i>Simpan</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 
     <!-- Edit Modal -->
     <div class="modal fade" id="editModal" tabindex="-1">
-        <div class="modal-dialog modal-modern">
+        <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
-                    <h5 class="modal-title">
-                        <i class="fas fa-edit me-2"></i>Edit Mata Pelajaran
-                    </h5>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Mata Pelajaran</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <form action="controller/mata_pelajaran_update.php" method="POST" id="editMapelForm">
                     <div class="modal-body">
                         <input type="hidden" id="edit_id" name="id">
                         <div class="mb-3">
-                            <label for="edit_kode_mapel" class="form-label form-label-modern">
-                                <i class="fas fa-code me-1"></i>Kode Mata Pelajaran
-                            </label>
-                            <input type="text" class="form-control form-modern" id="edit_kode_mapel" name="kode_mapel" maxlength="10" required>
+                            <label for="edit_kode_mapel" class="form-label">Kode Mata Pelajaran</label>
+                            <input type="text" class="form-control" id="edit_kode_mapel" name="kode_mapel" maxlength="10" required>
                         </div>
                         <div class="mb-3">
-                            <label for="edit_nama_mapel" class="form-label form-label-modern">
-                                <i class="fas fa-book me-1"></i>Nama Mata Pelajaran
-                            </label>
-                            <input type="text" class="form-control form-modern" id="edit_nama_mapel" name="nama_mapel" maxlength="100" required>
+                            <label for="edit_nama_mapel" class="form-label">Nama Mata Pelajaran</label>
+                            <input type="text" class="form-control" id="edit_nama_mapel" name="nama_mapel" maxlength="100" required>
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary btn-modern" data-bs-dismiss="modal">
-                            <i class="fas fa-times me-1"></i>Batal
-                        </button>
-                        <button type="submit" class="btn btn-primary-modern btn-modern">
-                            <i class="fas fa-save me-1"></i>Update
-                        </button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-modern primary"><i class="fas fa-save me-1"></i>Update</button>
                     </div>
                 </form>
             </div>
@@ -326,26 +515,17 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
     <div class="modal fade" id="deleteModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header" style="background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%); color: white;">
-                    <h5 class="modal-title">
-                        <i class="fas fa-trash me-2"></i>Konfirmasi Hapus
-                    </h5>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-trash me-2"></i>Konfirmasi Hapus</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <p>Apakah Anda yakin ingin menghapus mata pelajaran <strong id="delete_nama"></strong>?</p>
-                    <p class="text-danger">
-                        <i class="fas fa-exclamation-triangle me-1"></i>
-                        Tindakan ini tidak dapat dibatalkan.
-                    </p>
+                    <p class="text-danger mb-0"><i class="fas fa-exclamation-triangle me-1"></i>Tindakan ini tidak dapat dibatalkan.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-modern" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-1"></i>Batal
-                    </button>
-                    <a href="#" id="delete_link" class="btn btn-danger-modern btn-modern">
-                        <i class="fas fa-trash me-1"></i>Hapus
-                    </a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <a href="#" id="delete_link" class="btn btn-modern danger"><i class="fas fa-trash me-1"></i>Hapus</a>
                 </div>
             </div>
         </div>
@@ -360,48 +540,34 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
     <script>
         $(document).ready(function() {
             $('#mapelTable').DataTable({
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.13.7/i18n/id.json"
-                },
-                "pageLength": 10,
-                "ordering": true,
-                "searching": true
+                language: { url: "//cdn.datatables.net/plug-ins/1.13.7/i18n/id.json" },
+                pageLength: 10,
+                ordering: true,
+                searching: true
             });
         });
 
-        function editMapel(id, kode, nama) {
-            $('#edit_id').val(id);
-            $('#edit_kode_mapel').val(kode);
-            $('#edit_nama_mapel').val(nama);
-            $('#editModal').modal('show');
-        }
-
-        function deleteMapel(id, nama) {
-            $('#delete_nama').text(nama);
-            $('#delete_link').attr('href', 'controller/mata_pelajaran_delete.php?id=' + id);
-            $('#deleteModal').modal('show');
-        }
-
-        // Form validation
-        $('#addMapelForm').on('submit', function(e) {
-            const kode = $('#kode_mapel').val().trim();
-            const nama = $('#nama_mapel').val().trim();
-            
-            if (kode === '' || nama === '') {
-                e.preventDefault();
-                alert('Semua field wajib diisi!');
-                return false;
-            }
+        $(document).on('click', '.btn-edit', function() {
+            $('#edit_id').val($(this).data('id'));
+            $('#edit_kode_mapel').val($(this).data('kode'));
+            $('#edit_nama_mapel').val($(this).data('nama'));
+            new bootstrap.Modal(document.getElementById('editModal')).show();
         });
 
-        $('#editMapelForm').on('submit', function(e) {
-            const kode = $('#edit_kode_mapel').val().trim();
-            const nama = $('#edit_nama_mapel').val().trim();
-            
-            if (kode === '' || nama === '') {
+        $(document).on('click', '.btn-delete', function() {
+            $('#delete_nama').text($(this).data('nama'));
+            $('#delete_link').attr('href', 'controller/mata_pelajaran_delete.php?id=' + $(this).data('id'));
+            new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        });
+
+        $('#addMapelForm, #editMapelForm').on('submit', function(e) {
+            let ok = true;
+            $(this).find('input[type=text]').each(function() {
+                if ($(this).val().trim() === '') ok = false;
+            });
+            if (!ok) {
                 e.preventDefault();
                 alert('Semua field wajib diisi!');
-                return false;
             }
         });
     </script>

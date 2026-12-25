@@ -506,6 +506,10 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                     <i class="fas fa-school"></i>
                     <span>Kelas</span>
                 </a>
+                <a href="mata_pelajaran_modern.php" class="sidebar-item" onclick="toggleActive(this)">
+                    <i class="fas fa-book"></i>
+                    <span>Mata Pelajaran</span>
+                </a>
 
                 <a href="area_modern.php" class="sidebar-item" onclick="toggleActive(this)">
                     <i class="fas fa-map-marker-alt"></i>

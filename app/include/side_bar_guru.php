@@ -109,7 +109,7 @@
                                 <a href="job_title">Status Siswa</a>
                             </li>
                             <li>
-                                <a href="mata_pelajaran">Mata Pelajaran</a>
+                                <a href="mata_pelajaran_modern.php">Mata Pelajaran</a>
                             </li>
                             
                         </ul>
