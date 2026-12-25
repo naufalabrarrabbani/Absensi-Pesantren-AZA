@@ -327,7 +327,13 @@ function lp_render_rekap($rows, $kelas, $f, $detailUrl)
         <div class="pb-stat no"><div class="lbl">Total Tunggakan</div><div class="val" style="font-size:18px"><?= pb_rp($s['kurang']) ?></div></div>
     </div>
     <div class="pb-card">
-        <h6><i class="fas fa-file-invoice-dollar me-1"></i> Rekap Tunggakan &middot; <?= e($kelas['nama_kelas']) ?> &middot; <?= e(lp_periode_label($f)) ?></h6>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h6 class="mb-0"><i class="fas fa-file-invoice-dollar me-1"></i> Rekap Tunggakan &middot; <?= e($kelas['nama_kelas']) ?> &middot; <?= e(lp_periode_label($f)) ?></h6>
+            <div class="pb-cari no-print">
+                <i class="fas fa-search"></i>
+                <input type="search" class="form-control form-control-sm" data-pbcari placeholder="Cari nama / NISN siswa..." autocomplete="off">
+            </div>
+        </div>
         <?php if (!$tampil) { ?>
             <p class="text-muted mb-0"><?= $rows ? 'Semua siswa sudah lunas untuk jenis & periode ini. 🎉' : 'Belum ada siswa di kelas ini.' ?></p>
         <?php } else { ?>
@@ -336,7 +342,7 @@ function lp_render_rekap($rows, $kelas, $f, $detailUrl)
                 <thead><tr><th>#</th><th>Nama Siswa</th><th>Tagihan</th><th>Dibayar</th><th>Kurang</th><th>Status</th><th>Rincian Belum Dibayar</th><th class="no-print"></th></tr></thead>
                 <tbody>
                 <?php foreach ($tampil as $i => $r) { $t = $r['tot']; ?>
-                    <tr>
+                    <tr data-cari="<?= e(mb_strtolower($r['nama'] . ' ' . $r['nik'])) ?>">
                         <td data-l="No"><?= $i + 1 ?></td>
                         <td data-l="Nama"><strong><?= e($r['nama']) ?></strong><br><small class="text-muted"><?= e($r['nik']) ?></small></td>
                         <td data-l="Tagihan"><?= pb_rp($t['tagihan']) ?></td>
@@ -349,6 +355,7 @@ function lp_render_rekap($rows, $kelas, $f, $detailUrl)
                 <?php } ?>
                 </tbody>
             </table>
+            <p class="text-muted small text-center my-3 d-none" data-pbkosong>Tidak ada siswa yang cocok dengan pencarian.</p>
         </div>
         <?php } ?>
     </div>

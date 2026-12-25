@@ -22,6 +22,10 @@ function pb_css()
         .pb-badge.kecil { font-size:11px; padding:2px 8px; }
         .pb-table td, .pb-table th { vertical-align:middle; font-size:14px; }
         .pb-filter .form-select, .pb-filter .form-control { font-size:14px; }
+        .pb-cari { position:relative; flex:1 1 220px; max-width:320px; }
+        .pb-cari i { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#9aa0ac; font-size:13px; }
+        .pb-cari input { padding-left:32px !important; border-radius:20px !important; }
+        @media (max-width:576px){ .pb-cari { max-width:none; flex-basis:100%; } }
         .pb-table tr.pb-hl td { background:#fff8db; transition:background 1s; }
         @media (max-width:576px){
             .pb-table thead { display:none; }
@@ -72,6 +76,10 @@ function pb_render_siswa($rows, $jenis, $bulan, $tahun, $kelasLabel)
     <div class="pb-card">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <h6 class="mb-0"><i class="fas fa-users me-1"></i> <?= e($kelasLabel) ?> &middot; <?= e($jenis['nama']) ?> (<?= pb_rp($jenis['nominal']) ?>) &middot; <?= e($periode) ?></h6>
+            <div class="pb-cari no-print">
+                <i class="fas fa-search"></i>
+                <input type="search" class="form-control form-control-sm" data-pbcari placeholder="Cari nama / NISN siswa..." autocomplete="off">
+            </div>
             <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary active" data-pbf="all">Semua</button>
                 <button type="button" class="btn btn-outline-danger" data-pbf="belum">Belum</button>
@@ -87,7 +95,7 @@ function pb_render_siswa($rows, $jenis, $bulan, $tahun, $kelasLabel)
                 <thead><tr><th>#</th><th>Nama Siswa</th><th>NISN</th><th>Dibayar</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $i => $r) { ?>
-                    <tr data-status="<?= $r['status'] ?>" id="pb-row-<?= e($r['nik']) ?>" class="<?= ($_GET['hl'] ?? '') === $r['nik'] ? 'pb-hl' : '' ?>">
+                    <tr data-status="<?= $r['status'] ?>" data-cari="<?= e(mb_strtolower($r['nama'] . ' ' . $r['nik'])) ?>" id="pb-row-<?= e($r['nik']) ?>" class="<?= ($_GET['hl'] ?? '') === $r['nik'] ? 'pb-hl' : '' ?>">
                         <td data-l="No"><?= $i + 1 ?></td>
                         <td data-l="Nama"><strong><?= e($r['nama']) ?></strong></td>
                         <td data-l="NISN"><small class="text-muted"><?= e($r['nik']) ?></small></td>
@@ -102,6 +110,7 @@ function pb_render_siswa($rows, $jenis, $bulan, $tahun, $kelasLabel)
                 <?php } ?>
                 </tbody>
             </table>
+            <p class="text-muted small text-center my-3 d-none" data-pbkosong>Tidak ada siswa yang cocok dengan pencarian.</p>
         </div>
         <?php } ?>
     </div>
@@ -298,15 +307,36 @@ function pb_js()
             var hl = document.querySelector('tr.pb-hl');
             if (hl) { hl.scrollIntoView({ block: 'center' }); setTimeout(function () { hl.classList.remove('pb-hl'); }, 4000); }
         })();
+        // Filter status + pencarian nama/NISN (dipakai tabel siswa & laporan tunggakan).
+        var pbFilter = 'all';
+        function pbTerapkan() {
+            var q = '';
+            document.querySelectorAll('[data-pbcari]').forEach(function (i) { if (i.value) { q = i.value.trim().toLowerCase(); } });
+            document.querySelectorAll('.pb-table tbody').forEach(function (tb) {
+                var rows = tb.querySelectorAll('tr[data-cari]');
+                if (!rows.length) { return; }
+                var tampil = 0;
+                rows.forEach(function (tr) {
+                    var s = tr.dataset.status;
+                    var okStatus = !s || pbFilter === 'all' || s === pbFilter;
+                    var okCari = !q || tr.dataset.cari.indexOf(q) !== -1;
+                    tr.style.display = (okStatus && okCari) ? '' : 'none';
+                    if (okStatus && okCari) { tampil++; }
+                });
+                var kosong = tb.closest('.pb-card') && tb.closest('.pb-card').querySelector('[data-pbkosong]');
+                if (kosong) { kosong.classList.toggle('d-none', tampil > 0); }
+            });
+        }
+        document.querySelectorAll('[data-pbcari]').forEach(function (i) {
+            i.addEventListener('input', pbTerapkan);
+            i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); } });
+        });
         document.querySelectorAll('[data-pbf]').forEach(function (b) {
             b.addEventListener('click', function () {
                 document.querySelectorAll('[data-pbf]').forEach(function (x) { x.classList.remove('active'); });
                 b.classList.add('active');
-                var f = b.dataset.pbf;
-                document.querySelectorAll('.pb-table tr[data-status]').forEach(function (tr) {
-                    var s = tr.dataset.status;
-                    tr.style.display = (f === 'all' || s === f) ? '' : 'none';
-                });
+                pbFilter = b.dataset.pbf;
+                pbTerapkan();
             });
         });
     </script>
