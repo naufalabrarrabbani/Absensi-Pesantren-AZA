@@ -182,6 +182,13 @@ $skr = date('Y-m-d');
             background: rgba(231, 76, 60, 0.8);
         }
 
+        .action-btn.cek {
+            background: rgba(52, 152, 219, 0.8);
+            flex-direction: row;
+            justify-content: center;
+            padding: 16px;
+        }
+
         .action-btn:hover {
             transform: translateY(-3px);
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
@@ -277,6 +284,14 @@ $skr = date('Y-m-d');
                 </a>
             </div>
 
+            <!-- Cek Absensi (siswa) -->
+            <div class="action-buttons" id="cek-wrapper" style="margin-top: -10px;">
+                <a href="cek_absensi.php" class="action-btn cek" id="btn-cek">
+                    <i class="fas fa-search"></i>
+                    <span class="btn-text">Cek Absensi Siswa</span>
+                </a>
+            </div>
+
             <!-- School Info -->
             <div class="school-info">
                 <p class="school-name"><?= $app['nama_perusahaan'];?></p>
@@ -304,6 +319,7 @@ $skr = date('Y-m-d');
             const userBtns = document.querySelectorAll('.user-btn');
             const btnMasuk = document.getElementById('btn-masuk');
             const btnPulang = document.getElementById('btn-pulang');
+            const cekWrapper = document.getElementById('cek-wrapper');
             const body = document.body;
 
             userBtns.forEach(btn => {
@@ -318,6 +334,7 @@ $skr = date('Y-m-d');
                     
                     if (userType === 'guru') {
                         // Update links for guru
+                        cekWrapper.style.display = 'none';
                         btnMasuk.href = 'masuk_guru.php';
                         btnPulang.href = 'pulang_guru.php';
                         
@@ -326,6 +343,7 @@ $skr = date('Y-m-d');
                         btnPulang.querySelector('.btn-text').textContent = 'Absen Pulang Guru';
                     } else {
                         // Update links for siswa
+                        cekWrapper.style.display = '';
                         btnMasuk.href = 'masuk.php';
                         btnPulang.href = 'pulang.php';
                         
