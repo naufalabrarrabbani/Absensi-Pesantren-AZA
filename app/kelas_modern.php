@@ -381,6 +381,10 @@ if (!$classes_query) {
             <i class="fas fa-calendar-check"></i>
             <span>Absensi Guru</span>
         </a>
+        <a href="rekap_custom_modern.php" class="sidebar-item">
+            <i class="fas fa-calendar-alt"></i>
+            <span>Rekap Custom</span>
+        </a>
 
         <h5 class="sidebar-title">Master Data</h5>
         <a href="kelas_modern.php" class="sidebar-item active">

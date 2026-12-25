@@ -427,6 +427,10 @@ $t_guru = mysqli_num_rows($s_guru);
                     <i class="fas fa-calendar-check"></i>
                     <span>Absensi Guru</span>
                 </a>
+                <a href="rekap_custom_modern.php" class="sidebar-item" onclick="toggleActive(this)">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>Rekap Custom</span>
+                </a>
 
                 <a href="area_modern.php" class="sidebar-item" onclick="toggleActive(this)">
                     <i class="fas fa-map-marker-alt"></i>
