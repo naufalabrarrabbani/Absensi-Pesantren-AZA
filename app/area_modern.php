@@ -453,6 +453,8 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
     </style>
 
     <title><?= $d_aplikasi['nama_aplikasi']; ?> - Data Area</title>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 
 <body>

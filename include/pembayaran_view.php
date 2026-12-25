@@ -19,6 +19,7 @@ function pb_css()
         .pb-badge.lunas { background:#d1e7dd; color:#0f5132; }
         .pb-badge.sebagian { background:#ffe5d0; color:#984c0c; }
         .pb-badge.belum { background:#f8d7da; color:#842029; }
+        .pb-badge.kecil { font-size:11px; padding:2px 8px; }
         .pb-table td, .pb-table th { vertical-align:middle; font-size:14px; }
         .pb-filter .form-select, .pb-filter .form-control { font-size:14px; }
         .pb-table tr.pb-hl td { background:#fff8db; transition:background 1s; }
@@ -56,7 +57,7 @@ function pb_render_stats($s)
     <div class="pb-stats">
         <div class="pb-stat"><div class="lbl">Jumlah Siswa</div><div class="val"><?= $s['siswa'] ?></div></div>
         <div class="pb-stat ok"><div class="lbl">Lunas</div><div class="val"><?= $s['lunas'] ?></div></div>
-        <div class="pb-stat part"><div class="lbl">Sebagian</div><div class="val"><?= $s['sebagian'] ?></div></div>
+        <div class="pb-stat part"><div class="lbl">DP / Cicil</div><div class="val"><?= $s['sebagian'] ?></div></div>
         <div class="pb-stat no"><div class="lbl">Belum Bayar</div><div class="val"><?= $s['belum'] ?></div></div>
         <div class="pb-stat"><div class="lbl">Total Terkumpul</div><div class="val" style="font-size:18px"><?= pb_rp($s['total']) ?></div></div>
     </div>
@@ -74,6 +75,7 @@ function pb_render_siswa($rows, $jenis, $bulan, $tahun, $kelasLabel)
             <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary active" data-pbf="all">Semua</button>
                 <button type="button" class="btn btn-outline-danger" data-pbf="belum">Belum</button>
+                <button type="button" class="btn btn-outline-warning" data-pbf="sebagian">DP/Cicil</button>
                 <button type="button" class="btn btn-outline-success" data-pbf="lunas">Lunas</button>
             </div>
         </div>
@@ -90,9 +92,9 @@ function pb_render_siswa($rows, $jenis, $bulan, $tahun, $kelasLabel)
                         <td data-l="Nama"><strong><?= e($r['nama']) ?></strong></td>
                         <td data-l="NISN"><small class="text-muted"><?= e($r['nik']) ?></small></td>
                         <td data-l="Dibayar"><span class="pb-r"><?= $r['dibayar'] > 0 ? pb_rp($r['dibayar']) . '<br><small class="text-muted">' . e($r['metode']) . '</small>' : '-' ?></span></td>
-                        <td data-l="Status"><span class="pb-badge <?= $r['status'] ?>"><?= ['lunas' => 'Lunas', 'sebagian' => 'Sebagian', 'belum' => 'Belum'][$r['status']] ?></span></td>
+                        <td data-l="Status"><span class="pb-badge <?= $r['status'] ?>"><?= e(pb_status_label($r)) ?></span></td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-primary" onclick="pbOpen('<?= e($r['nik']) ?>', '<?= e(addslashes($r['nama'])) ?>', <?= max(0, (int) $jenis['nominal'] - (int) $r['dibayar']) ?>, '<?= $r['status'] ?>')">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="pbOpen('<?= e($r['nik']) ?>', '<?= e(addslashes($r['nama'])) ?>', <?= max(0, (int) $jenis['nominal'] - (int) $r['dibayar']) ?>, '<?= $r['status'] ?>', <?= (int) $r['dibayar'] ?>)">
                                 <i class="fas fa-plus"></i> Input
                             </button>
                         </td>
@@ -142,7 +144,7 @@ function pb_render_modal($jenisList, $jenis, $bulan, $tahun)
                     <div class="row">
                         <div class="col-7 mb-3">
                             <label class="form-label">Bulan</label>
-                            <select name="bulan" class="form-select" required>
+                            <select name="bulan" id="pb_bulan" class="form-select" required>
                                 <?php foreach (pb_bulan() as $n => $b) { ?>
                                     <option value="<?= $n ?>" <?= $n == $bulan ? 'selected' : '' ?>><?= $b ?></option>
                                 <?php } ?>
@@ -150,7 +152,7 @@ function pb_render_modal($jenisList, $jenis, $bulan, $tahun)
                         </div>
                         <div class="col-5 mb-3">
                             <label class="form-label">Tahun</label>
-                            <input type="number" name="tahun" class="form-control" value="<?= (int) $tahun ?>" min="2020" max="2100" required>
+                            <input type="number" name="tahun" id="pb_tahun" class="form-control" value="<?= (int) $tahun ?>" min="2020" max="2100" required>
                         </div>
                     </div>
                     <div class="mb-3">
@@ -164,6 +166,15 @@ function pb_render_modal($jenisList, $jenis, $bulan, $tahun)
                     <div class="mb-3">
                         <label class="form-label">Nominal (angka tanpa titik)</label>
                         <input type="number" name="nominal" id="pb_nominal" class="form-control" min="1" step="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Status Pembayaran</label>
+                        <select name="status_bayar" id="pb_status_bayar" class="form-select" required>
+                            <?php foreach (PB_STATUS_BAYAR as $k => $l) { ?>
+                                <option value="<?= $k ?>"><?= e($l) ?></option>
+                            <?php } ?>
+                        </select>
+                        <small class="text-muted">Terisi otomatis dari nominal &amp; sisa tagihan, bisa diubah manual.</small>
                     </div>
                     <div class="mb-1">
                         <label class="form-label">Keterangan <small class="text-muted">(opsional)</small></label>
@@ -193,7 +204,7 @@ function pb_render_riwayat($rows, $role, $by, $showKelas = false, $jenisAktif = 
         <?php } else { ?>
         <div class="table-responsive">
             <table class="table pb-table table-sm mb-0">
-                <thead><tr><th>Waktu</th><th>Siswa</th><?= $showKelas ? '<th>Kelas</th>' : '' ?><th>Pembayaran</th><th>Bulan</th><th>Metode</th><th>Nominal</th><th>Diinput</th><th></th></tr></thead>
+                <thead><tr><th>Waktu</th><th>Siswa</th><?= $showKelas ? '<th>Kelas</th>' : '' ?><th>Pembayaran</th><th>Bulan</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Diinput</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $r) {
                     $bolehHapus = $role === 'admin' || ($r['input_role'] === 'guru' && $r['input_by'] === $by);
@@ -206,6 +217,7 @@ function pb_render_riwayat($rows, $role, $by, $showKelas = false, $jenisAktif = 
                         <td data-l="Bulan"><?= pb_bulan($r['bulan']) . ' ' . (int) $r['tahun'] ?></td>
                         <td data-l="Metode"><?= e($r['metode']) ?></td>
                         <td data-l="Nominal"><span class="pb-r"><strong><?= pb_rp($r['nominal']) ?></strong><?= $r['keterangan'] ? '<br><small class="text-muted">' . e($r['keterangan']) . '</small>' : '' ?></span></td>
+                        <td data-l="Status"><?= pb_badge_bayar($r['status_bayar'] ?? null) ?></td>
                         <td data-l="Diinput"><small><?= e($r['input_nama']) ?> <span class="text-muted">(<?= e($r['input_role']) ?>)</span></small></td>
                         <td class="text-end">
                             <?php if ($bolehHapus) { ?>
@@ -231,7 +243,20 @@ function pb_js()
 {
     ?>
     <script>
-        function pbOpen(nik, nama, sisa, status) {
+        // Konteks saran status: known = jumlah yang sudah dibayar diketahui (jenis/periode yang ditampilkan).
+        var pbCtx = { known: true, sisa: 0, dibayar: 0, target: 0 }, pbManual = false;
+        function pbSaranStatus() {
+            if (pbManual) { return; }
+            var nom = parseInt(document.getElementById('pb_nominal').value || '0', 10);
+            var st;
+            if (pbCtx.known) {
+                st = nom >= pbCtx.sisa ? 'LUNAS' : (pbCtx.dibayar > 0 ? 'CICIL' : 'DP');
+            } else {
+                st = nom >= pbCtx.target ? 'LUNAS' : 'DP';
+            }
+            document.getElementById('pb_status_bayar').value = st;
+        }
+        function pbOpen(nik, nama, sisa, status, dibayar) {
             document.getElementById('pb_nik').value = nik;
             document.getElementById('pb_nama').value = nama;
             var sel = document.getElementById('pb_jenis');
@@ -240,15 +265,34 @@ function pb_js()
             document.getElementById('pb_warn_lunas').classList.toggle('d-none', status !== 'lunas');
             var def = parseInt(sel.options[sel.selectedIndex].dataset.nominal || '0', 10);
             document.getElementById('pb_nominal').value = sisa > 0 ? sisa : def;
+            pbCtx = { known: true, sisa: sisa, dibayar: dibayar || 0, target: def };
+            pbManual = false;
+            pbSaranStatus();
             bootstrap.Modal.getOrCreateInstance(document.getElementById('pbModal')).show();
         }
+        function pbJenisNominal() {
+            var sel = document.getElementById('pb_jenis');
+            return parseInt(sel.options[sel.selectedIndex].dataset.nominal || '0', 10);
+        }
         document.addEventListener('change', function (ev) {
-            if (ev.target && ev.target.id === 'pb_jenis') {
+            var id = ev.target && ev.target.id;
+            if (id === 'pb_jenis') {
                 document.getElementById('pb_nominal').value = ev.target.options[ev.target.selectedIndex].dataset.nominal || '';
                 var beda = ev.target.value !== ev.target.dataset.awal;
                 document.getElementById('pb_warn_jenis').classList.toggle('d-none', !beda);
                 document.getElementById('pb_warn_lunas').classList.add('d-none');
+                // Jumlah yang sudah dibayar untuk jenis lain tidak diketahui di halaman ini.
+                pbCtx = { known: false, sisa: 0, dibayar: 0, target: pbJenisNominal() };
+                pbSaranStatus();
+            } else if (id === 'pb_bulan' || id === 'pb_tahun') {
+                pbCtx = { known: false, sisa: 0, dibayar: 0, target: pbJenisNominal() };
+                pbSaranStatus();
+            } else if (id === 'pb_status_bayar') {
+                pbManual = true;
             }
+        });
+        document.addEventListener('input', function (ev) {
+            if (ev.target && ev.target.id === 'pb_nominal') { pbSaranStatus(); }
         });
         (function () {
             var hl = document.querySelector('tr.pb-hl');
@@ -261,7 +305,7 @@ function pb_js()
                 var f = b.dataset.pbf;
                 document.querySelectorAll('.pb-table tr[data-status]').forEach(function (tr) {
                     var s = tr.dataset.status;
-                    tr.style.display = (f === 'all' || s === f || (f === 'belum' && s === 'sebagian')) ? '' : 'none';
+                    tr.style.display = (f === 'all' || s === f) ? '' : 'none';
                 });
             });
         });

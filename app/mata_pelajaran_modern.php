@@ -284,6 +284,8 @@ $total_dipakai = $guru_result ? mysqli_fetch_array($guru_result)['c'] : 0;
             font-weight: 600;
         }
     </style>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 <body>
     <!-- Sidebar -->

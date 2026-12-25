@@ -32,14 +32,14 @@ header('Content-Disposition: attachment; filename="' . $fname . '"');
 
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-fputcsv($out, ['Kelas', 'Wali Kelas', 'NISN', 'Nama Siswa', 'Pembayaran', 'Periode', 'Tagihan', 'Dibayar', 'Kurang', 'Status', 'Metode', 'Terakhir Bayar'], ';');
+fputcsv($out, ['Kelas', 'Wali Kelas', 'NISN', 'Nama Siswa', 'Pembayaran', 'Periode', 'Tagihan', 'Dibayar', 'Kurang', 'Status', 'Status Input Terakhir', 'Metode', 'Terakhir Bayar'], ';');
 foreach ($kelasList as $k) {
     foreach (pb_kelas_status($c, $k['kode_kelas'], $jenis, $bulan, $tahun) as $r) {
-        $kurang = max(0, (int) $jenis['nominal'] - (int) $r['dibayar']);
+        $kurang = $r['status'] === 'lunas' ? 0 : max(0, (int) $jenis['nominal'] - (int) $r['dibayar']);
         fputcsv($out, [
             $k['nama_kelas'], $k['wali_kelas'], '="' . $r['nik'] . '"', $r['nama'], $jenis['nama'],
             str_replace('-', ' ', $periode), (int) $jenis['nominal'], (int) $r['dibayar'], $kurang,
-            ucfirst($r['status']), $r['metode'], $r['terakhir'],
+            pb_status_label($r), $r['status_terakhir'] ? PB_STATUS_BAYAR[$r['status_terakhir']] : '-', $r['metode'], $r['terakhir'],
         ], ';');
     }
 }

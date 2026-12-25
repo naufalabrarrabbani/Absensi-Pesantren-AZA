@@ -533,6 +533,8 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
     </style>
 
     <title><?= $d_aplikasi['nama_aplikasi']; ?> - Data Guru</title>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 
 <body>
@@ -802,7 +804,7 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                             <td>
                                                 <?php if (!empty($wali_map[$teacher['nip']])) {
                                                     foreach ($wali_map[$teacher['nip']] as $wk) { ?>
-                                                        <span class="badge bg-primary-subtle text-primary-emphasis" style="font-size:12px"><i class="fas fa-school me-1"></i><?= e($wk['nama_kelas']); ?></span>
+                                                        <span class="badge" style="font-size:12px; background:#eef0ff; color:#000; border:1px solid #c9ccf5; font-weight:600;"><i class="fas fa-school me-1" style="color:#4640DE"></i><?= e($wk['nama_kelas']); ?></span>
                                                 <?php } } else { ?>
                                                     <small class="text-muted">-</small>
                                                 <?php } ?>

@@ -375,6 +375,8 @@ $jam_max = ($tanggal === $today) ? date('H:i') : '';
         .table-modern thead th { position: sticky; top: 0; z-index: 1; }
         .sticky-bar { position: sticky; bottom: 0; background: #fff; padding-top: 14px; border-top: 1px solid #eef0f6; }
     </style>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 <body>
     <!-- Sidebar -->

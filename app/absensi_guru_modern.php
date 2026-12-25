@@ -559,6 +559,8 @@ $skr = date('Y-m-d');
     </style>
 
     <title><?= $d_aplikasi['nama_aplikasi']; ?> - Data Absensi Guru</title>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 
 <body>

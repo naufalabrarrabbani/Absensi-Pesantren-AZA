@@ -62,7 +62,10 @@ function lp_filter($jenisList)
     ];
 }
 
-/** Pembayaran per nik -> jenis_id -> bulan -> total. */
+/**
+ * Pembayaran per nik -> jenis_id -> bulan -> [total, jml, lunas (ada baris ditandai LUNAS),
+ * terakhir (status_bayar baris terbaru, bisa null), waktu (created_at terbaru)].
+ */
 function lp_bayar_map($c, $niks, $tahun, $ids)
 {
     $map = [];
@@ -71,22 +74,56 @@ function lp_bayar_map($c, $niks, $tahun, $ids)
     }
     $in1 = implode(',', array_fill(0, count($niks), '?'));
     $in2 = implode(',', array_fill(0, count($ids), '?'));
-    $rows = pb_q($c, "SELECT nik, jenis_id, bulan, SUM(nominal) AS total FROM pembayaran
+    $rows = pb_q($c, "SELECT nik, jenis_id, bulan, SUM(nominal) AS total, COUNT(*) AS jml,
+                             MAX(status_bayar = 'LUNAS') AS lunas, MAX(created_at) AS waktu,
+                             SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(status_bayar, '-') ORDER BY created_at DESC, id DESC SEPARATOR ','), ',', 1) AS terakhir
+                      FROM pembayaran
                       WHERE tahun = ? AND nik IN ($in1) AND jenis_id IN ($in2)
                       GROUP BY nik, jenis_id, bulan",
         'i' . str_repeat('s', count($niks)) . str_repeat('i', count($ids)), $tahun, ...array_merge($niks, $ids)) ?: [];
     foreach ($rows as $r) {
-        $map[$r['nik']][(int) $r['jenis_id']][(int) $r['bulan']] = (int) $r['total'];
+        $map[$r['nik']][(int) $r['jenis_id']][(int) $r['bulan']] = [
+            'total' => (int) $r['total'], 'jml' => (int) $r['jml'], 'lunas' => (int) $r['lunas'] === 1,
+            'terakhir' => pb_status_norm($r['terakhir']), 'waktu' => (string) $r['waktu'],
+        ];
     }
     return $map;
 }
 
-/** Hitung tagihan satu siswa dari peta pembayarannya. */
+/** Gabungkan beberapa entri peta (mis. semua bulan untuk jenis non-bulanan). */
+function lp_gabung($list)
+{
+    $g = ['total' => 0, 'jml' => 0, 'lunas' => false, 'terakhir' => null, 'waktu' => ''];
+    foreach ($list as $x) {
+        $g['total'] += $x['total'];
+        $g['jml'] += $x['jml'];
+        $g['lunas'] = $g['lunas'] || $x['lunas'];
+        if ($x['waktu'] >= $g['waktu']) {
+            $g['waktu'] = $x['waktu'];
+            $g['terakhir'] = $x['terakhir'];
+        }
+    }
+    return $g;
+}
+
+/**
+ * Hitung tagihan satu siswa dari peta pembayarannya.
+ * Bulan / jenis yang ditandai LUNAS saat input dianggap lunas (kurang 0);
+ * "dibayar" tetap jumlah yang benar-benar dibayar.
+ */
 function lp_hitung($bayar, $f)
 {
     $items = [];
-    $tot = ['tagihan' => 0, 'dibayar' => 0, 'kurang' => 0];
+    $tot = ['tagihan' => 0, 'dibayar' => 0, 'kurang' => 0, 'jml' => 0, 'status_terakhir' => null];
+    $waktuAkhir = '';
     $tunggak = [];
+    $catat = function ($g) use (&$tot, &$waktuAkhir) {
+        $tot['jml'] += $g['jml'];
+        if ($g['jml'] > 0 && $g['waktu'] >= $waktuAkhir) {
+            $waktuAkhir = $g['waktu'];
+            $tot['status_terakhir'] = $g['terakhir'];
+        }
+    };
     foreach ($f['jenis'] as $j) {
         $jid = (int) $j['id'];
         $nom = (int) $j['nominal'];
@@ -95,9 +132,11 @@ function lp_hitung($bayar, $f)
             $bulan = [];
             $belum = [];
             for ($m = $f['b1']; $m <= $f['b2']; $m++) {
-                $d = (int) ($per[$m] ?? 0);
-                $st = pb_status($d, $nom);
-                $bulan[$m] = ['dibayar' => $d, 'status' => $st];
+                $g = lp_gabung(isset($per[$m]) ? [$per[$m]] : []);
+                $d = $g['total'];
+                $st = pb_status($d, $nom, $g['lunas']);
+                $bulan[$m] = ['dibayar' => $d, 'status' => $st, 'status_terakhir' => $g['terakhir'], 'jml' => $g['jml']];
+                $catat($g);
                 $tot['tagihan'] += $nom;
                 $tot['dibayar'] += min($d, $nom ?: $d);
                 if ($st !== 'lunas') {
@@ -110,12 +149,16 @@ function lp_hitung($bayar, $f)
                 $tunggak[] = $j['nama'] . ' ' . lp_ringkas_bulan($belum);
             }
         } else {
-            $d = array_sum($per);
-            $st = pb_status($d, $nom);
+            $g = lp_gabung($per);
+            $d = $g['total'];
+            $st = pb_status($d, $nom, $g['lunas']);
+            $catat($g);
             $tot['tagihan'] += $nom;
             $tot['dibayar'] += min($d, $nom ?: $d);
-            $tot['kurang'] += max(0, $nom - $d);
-            $items[] = ['jenis' => $j, 'bulanan' => false, 'dibayar' => $d, 'status' => $st];
+            if ($st !== 'lunas') {
+                $tot['kurang'] += max(0, $nom - $d);
+            }
+            $items[] = ['jenis' => $j, 'bulanan' => false, 'dibayar' => $d, 'status' => $st, 'status_terakhir' => $g['terakhir'], 'jml' => $g['jml']];
             if ($st !== 'lunas') {
                 $tunggak[] = $j['nama'] . ($st === 'sebagian' ? ' (kurang ' . pb_rp($nom - $d) . ')' : '');
             }
@@ -299,7 +342,7 @@ function lp_render_rekap($rows, $kelas, $f, $detailUrl)
                         <td data-l="Tagihan"><?= pb_rp($t['tagihan']) ?></td>
                         <td data-l="Dibayar"><?= pb_rp($t['dibayar']) ?></td>
                         <td data-l="Kurang"><strong class="<?= $t['kurang'] > 0 ? 'text-danger' : 'text-success' ?>"><?= pb_rp($t['kurang']) ?></strong></td>
-                        <td data-l="Status"><span class="pb-badge <?= $t['status'] ?>"><?= ['lunas' => 'Lunas', 'sebagian' => 'Sebagian', 'belum' => 'Belum'][$t['status']] ?></span></td>
+                        <td data-l="Status"><span class="pb-badge <?= $t['status'] ?>"><?= e(pb_status_label($t)) ?></span></td>
                         <td data-l="Rincian"><span class="lp-tunggak pb-r"><?= $r['tunggak'] ? e(implode('; ', $r['tunggak'])) : '<span class="text-success">-</span>' ?></span></td>
                         <td class="text-end no-print"><a class="btn btn-sm btn-outline-primary" href="<?= e($detailUrl($r['nik'])) ?>"><i class="fas fa-search"></i> Rincian</a></td>
                     </tr>
@@ -350,6 +393,7 @@ function lp_render_detail($s, $f, $backUrl, $waliNama = '')
                             <div class="<?= $b['status'] ?>">
                                 <b><?= lp_bulan_pendek($m) ?></b>
                                 <?= $b['dibayar'] > 0 ? pb_rp($b['dibayar']) : 'Belum' ?>
+                                <?= $b['status'] === 'sebagian' ? '<small class="d-block">' . e(pb_status_label($b)) . '</small>' : '' ?>
                             </div>
                         <?php } ?>
                     </div>
@@ -358,7 +402,7 @@ function lp_render_detail($s, $f, $backUrl, $waliNama = '')
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div><strong><?= e($j['nama']) ?></strong> <small class="text-muted">(tagihan <?= pb_rp($j['nominal']) ?>)</small><br>
                             <small>Dibayar <?= pb_rp($it['dibayar']) ?><?= $it['status'] !== 'lunas' ? ' &middot; <span class="text-danger">kurang ' . pb_rp(max(0, $j['nominal'] - $it['dibayar'])) . '</span>' : '' ?></small></div>
-                        <span class="pb-badge <?= $it['status'] ?>"><?= ['lunas' => 'Lunas', 'sebagian' => 'Sebagian', 'belum' => 'Belum'][$it['status']] ?></span>
+                        <span class="pb-badge <?= $it['status'] ?>"><?= e(pb_status_label($it)) ?></span>
                     </div>
                 <?php } ?>
             </div>
@@ -372,7 +416,7 @@ function lp_render_detail($s, $f, $backUrl, $waliNama = '')
         <?php } else { ?>
         <div class="table-responsive">
             <table class="table pb-table table-sm mb-0">
-                <thead><tr><th>Tanggal Input</th><th>Pembayaran</th><th>Bulan</th><th>Metode</th><th>Nominal</th></tr></thead>
+                <thead><tr><th>Tanggal Input</th><th>Pembayaran</th><th>Bulan</th><th>Metode</th><th>Nominal</th><th>Status</th></tr></thead>
                 <tbody>
                 <?php foreach ($s['riwayat'] as $r) { ?>
                     <tr>
@@ -381,6 +425,7 @@ function lp_render_detail($s, $f, $backUrl, $waliNama = '')
                         <td data-l="Bulan"><?= pb_bulan($r['bulan']) ?></td>
                         <td data-l="Metode"><?= e($r['metode']) ?></td>
                         <td data-l="Nominal"><strong><?= pb_rp($r['nominal']) ?></strong></td>
+                        <td data-l="Status"><?= pb_badge_bayar($r['status_bayar'] ?? null) ?></td>
                     </tr>
                 <?php } ?>
                 </tbody>

@@ -11,6 +11,9 @@ const PB_JUDUL = 'Sistem Keuangan Siswa';
 
 const PB_METODE = ['Transfer Rekening Yayasan', 'DANA', 'Tunai', 'Lainnya'];
 
+/** Status pembayaran yang dipilih saat input (nilai kolom pembayaran.status_bayar => label). */
+const PB_STATUS_BAYAR = ['DP' => 'DP', 'CICIL' => 'Cicil', 'LUNAS' => 'Lunas'];
+
 function pb_bulan($n = null)
 {
     $b = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
@@ -62,12 +65,70 @@ function pb_semua_kelas($c)
     return pb_q($c, "SELECT * FROM kelas WHERE status='aktif' ORDER BY tingkat, kode_kelas") ?: [];
 }
 
-function pb_status($dibayar, $target)
+/**
+ * Status internal per siswa: 'lunas' / 'sebagian' / 'belum' (dipakai sebagai kelas CSS & filter).
+ * $tandaiLunas = ada transaksi yang ditandai LUNAS saat input.
+ */
+function pb_status($dibayar, $target, $tandaiLunas = false)
 {
+    if ($tandaiLunas) {
+        return 'lunas';
+    }
     if ($dibayar <= 0) {
         return 'belum';
     }
     return ($target <= 0 || $dibayar >= $target) ? 'lunas' : 'sebagian';
+}
+
+/** Ubah nilai GROUP_CONCAT status terakhir ('-' = baris lama tanpa status) menjadi DP/CICIL/LUNAS/null. */
+function pb_status_norm($v)
+{
+    return isset(PB_STATUS_BAYAR[(string) $v]) ? (string) $v : null;
+}
+
+/**
+ * Teks tampilan status: 'Lunas' / 'DP' / 'Cicil' / 'Belum'.
+ * $row butuh 'status', opsional 'status_terakhir' & 'jml' (jumlah transaksi).
+ */
+function pb_status_label($row)
+{
+    $st = $row['status'] ?? 'belum';
+    if ($st === 'lunas') {
+        return 'Lunas';
+    }
+    if ($st !== 'sebagian') {
+        return 'Belum';
+    }
+    $akhir = $row['status_terakhir'] ?? null;
+    if ($akhir === 'DP') {
+        return 'DP';
+    }
+    if ($akhir === 'CICIL') {
+        return 'Cicil';
+    }
+    return ((int) ($row['jml'] ?? 1)) > 1 ? 'Cicil' : 'DP';
+}
+
+/** Badge kecil status input (DP / Cicil / Lunas), "-" untuk data lama tanpa status. */
+function pb_badge_bayar($st)
+{
+    $st = pb_status_norm($st);
+    if ($st === null) {
+        return '<span class="text-muted">-</span>';
+    }
+    return '<span class="pb-badge kecil ' . ($st === 'LUNAS' ? 'lunas' : 'sebagian') . '">' . e(PB_STATUS_BAYAR[$st]) . '</span>';
+}
+
+/**
+ * Tentukan status input otomatis: LUNAS bila (sudah dibayar + nominal) >= tagihan,
+ * DP bila ini pembayaran pertama, selain itu CICIL.
+ */
+function pb_status_otomatis($sudah, $nominal, $target)
+{
+    if ($target <= 0 || $sudah + $nominal >= $target) {
+        return 'LUNAS';
+    }
+    return $sudah > 0 ? 'CICIL' : 'DP';
 }
 
 /**
@@ -81,7 +142,9 @@ function pb_kelas_status($c, $kode_kelas, $jenis, $bulan, $tahun)
                 COALESCE(SUM(p.nominal),0) AS dibayar,
                 COUNT(p.id) AS jml,
                 MAX(p.created_at) AS terakhir,
-                GROUP_CONCAT(DISTINCT p.metode SEPARATOR ', ') AS metode
+                GROUP_CONCAT(DISTINCT p.metode SEPARATOR ', ') AS metode,
+                COALESCE(MAX(p.status_bayar = 'LUNAS'), 0) AS tandai_lunas,
+                SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(p.status_bayar, '-') ORDER BY p.created_at DESC, p.id DESC SEPARATOR ','), ',', 1) AS status_terakhir
             FROM karyawan k
             LEFT JOIN pembayaran p ON p.nik = k.nik AND p.jenis_id = ? AND p.tahun = ?
                  AND (? = 0 OR p.bulan = ?)
@@ -90,7 +153,9 @@ function pb_kelas_status($c, $kode_kelas, $jenis, $bulan, $tahun)
             ORDER BY k.nama",
         'iiiis', (int) $jenis['id'], (int) $tahun, $bulanan, (int) $bulan, $kode_kelas) ?: [];
     foreach ($rows as &$r) {
-        $r['status'] = pb_status((int) $r['dibayar'], (int) $jenis['nominal']);
+        $r['tandai_lunas'] = (int) $r['tandai_lunas'];
+        $r['status_terakhir'] = pb_status_norm($r['status_terakhir']);
+        $r['status'] = pb_status((int) $r['dibayar'], (int) $jenis['nominal'], $r['tandai_lunas'] === 1);
     }
     return $rows;
 }
@@ -151,6 +216,7 @@ function pb_simpan($c, $post, $kelasBoleh, $role, $by, $nama)
     $metode = trim($post['metode'] ?? '');
     $nominal = (int) preg_replace('/\D/', '', (string) ($post['nominal'] ?? ''));
     $ket = mb_substr(trim($post['keterangan'] ?? ''), 0, 255);
+    $statusBayar = strtoupper(trim((string) ($post['status_bayar'] ?? '')));
 
     $s = pb_q($c, "SELECT nik, nama, job_title FROM karyawan WHERE nik=?", 's', $nik);
     if (!$s) {
@@ -172,10 +238,18 @@ function pb_simpan($c, $post, $kelasBoleh, $role, $by, $nama)
     if ($nominal <= 0) {
         return [false, 'Nominal harus lebih dari 0.'];
     }
-    $ok = pb_q($c, "INSERT INTO pembayaran (nik, kode_kelas, jenis_id, bulan, tahun, metode, nominal, keterangan, input_role, input_by, input_nama)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        'ssiiisissss', $nik, $kelas, (int) $jenis['id'], $bulan, $tahun, $metode, $nominal, $ket, $role, $by, $nama);
-    return $ok ? [true, 'Pembayaran ' . $jenis['nama'] . ' ' . pb_bulan($bulan) . ' ' . $tahun . ' untuk ' . $s[0]['nama'] . ' (' . pb_rp($nominal) . ') tersimpan.']
+    if (!isset(PB_STATUS_BAYAR[$statusBayar])) {
+        // Tidak dipilih / tidak valid: tentukan dari yang sudah dibayar pada periode yang sama
+        // (jenis bulanan: bulan+tahun yang sama; lainnya: tahun yang sama).
+        $sd = pb_q($c, "SELECT COALESCE(SUM(nominal),0) AS t FROM pembayaran
+                        WHERE nik = ? AND jenis_id = ? AND tahun = ? AND (? = 0 OR bulan = ?)",
+            'siiii', $nik, (int) $jenis['id'], $tahun, (int) $jenis['bulanan'], $bulan);
+        $statusBayar = pb_status_otomatis($sd ? (int) $sd[0]['t'] : 0, $nominal, (int) $jenis['nominal']);
+    }
+    $ok = pb_q($c, "INSERT INTO pembayaran (nik, kode_kelas, jenis_id, bulan, tahun, metode, nominal, status_bayar, keterangan, input_role, input_by, input_nama)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        'ssiiisisssss', $nik, $kelas, (int) $jenis['id'], $bulan, $tahun, $metode, $nominal, $statusBayar, $ket, $role, $by, $nama);
+    return $ok ? [true, 'Pembayaran ' . $jenis['nama'] . ' ' . pb_bulan($bulan) . ' ' . $tahun . ' untuk ' . $s[0]['nama'] . ' (' . pb_rp($nominal) . ', ' . PB_STATUS_BAYAR[$statusBayar] . ') tersimpan.']
                : [false, 'Gagal menyimpan pembayaran.'];
 }
 

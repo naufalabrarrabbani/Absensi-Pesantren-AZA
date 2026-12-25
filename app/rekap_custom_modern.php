@@ -449,6 +449,8 @@ $presets = [
             .recap-table { font-size: 10px; }
         }
     </style>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 <body>
     <!-- Sidebar -->

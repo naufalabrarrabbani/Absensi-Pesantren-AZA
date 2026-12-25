@@ -366,6 +366,8 @@ if ($jenis && $tab === 'rekap') {
     </style>
     <?php pb_css(); lp_css(); ?>
     <style>.pb-filter .form-control, .pb-card .form-control { padding:.375rem .75rem; border-width:1px; border-radius:.375rem; }</style>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 <body>
     <!-- Sidebar -->
@@ -566,7 +568,7 @@ if ($jenis && $tab === 'rekap') {
                     <h6><i class="fas fa-school me-1"></i> Rekap per Kelas &middot; <?= e($jenis['nama']) ?> &middot; <?= $jenis['bulanan'] ? pb_bulan($bulan) . ' ' . $tahun : 'Tahun ' . $tahun ?></h6>
                     <div class="table-responsive">
                         <table class="table pb-table mb-0">
-                            <thead><tr><th>Kelas</th><th>Wali Kelas</th><th>Siswa</th><th>Lunas</th><th>Sebagian</th><th>Belum</th><th>Terkumpul</th><th></th></tr></thead>
+                            <thead><tr><th>Kelas</th><th>Wali Kelas</th><th>Siswa</th><th>Lunas</th><th>DP / Cicil</th><th>Belum</th><th>Terkumpul</th><th></th></tr></thead>
                             <tbody>
                             <?php foreach ($rekap as $r) {
                                 $s = $r['s'];
@@ -576,7 +578,7 @@ if ($jenis && $tab === 'rekap') {
                                     <td data-l="Wali"><?= e($r['kelas']['wali_kelas'] ?: '-') ?><?= empty($r['kelas']['wali_nip']) ? ' <small class="text-warning" title="Belum tertaut akun guru"><i class="fas fa-unlink"></i></small>' : '' ?></td>
                                     <td data-l="Siswa"><?= $s['siswa'] ?></td>
                                     <td data-l="Lunas"><span class="pb-badge lunas"><?= $s['lunas'] ?></span> <small class="text-muted"><?= $pct ?>%</small></td>
-                                    <td data-l="Sebagian"><span class="pb-badge sebagian"><?= $s['sebagian'] ?></span></td>
+                                    <td data-l="DP / Cicil"><span class="pb-badge sebagian"><?= $s['sebagian'] ?></span></td>
                                     <td data-l="Belum"><span class="pb-badge belum"><?= $s['belum'] ?></span></td>
                                     <td data-l="Terkumpul"><?= pb_rp($s['total']) ?></td>
                                     <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="pembayaran_modern.php?<?= e($qs . '&kelas=' . urlencode($r['kelas']['kode_kelas'])) ?>">Detail</a></td>

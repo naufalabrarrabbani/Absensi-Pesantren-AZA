@@ -1,0 +1,279 @@
+/*
+ * Sidebar collapse/expand + mobile drawer + responsive helpers
+ * Dipakai bersama oleh semua halaman admin (app/*_modern.php, generate_qr.php).
+ *
+ * Dua keluarga layout:
+ *  A (Bootstrap 5.1): .row > .col-navbar > aside.sidebar   + konten .col-xl-9
+ *  B (Bootstrap 5.3): div.sidebar                          + div.main-content
+ *
+ * State:
+ *  html.sb-collapsed  -> desktop (>=1200px) sidebar jadi rail ikon 80px
+ *  html.sb-open       -> mobile/tablet (<1200px) drawer terbuka
+ */
+
+:root {
+    --sb-width: 260px;
+    --sb-rail: 80px;
+    --sb-speed: .25s;
+}
+
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.sidebar {
+    transition: width var(--sb-speed) ease, padding var(--sb-speed) ease, transform var(--sb-speed) ease;
+}
+.sidebar-item span,
+.sidebar-logo span {
+    white-space: nowrap;
+}
+
+/* ---------- Tombol collapse (desktop) ---------- */
+.sb-collapse-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #E5E7EF;
+    border-radius: 10px;
+    background: #fff;
+    color: #4640DE;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 3;
+    padding: 0;
+    transition: background .2s ease, right var(--sb-speed) ease;
+}
+.sb-collapse-btn:hover { background: #F1F0FF; }
+.sb-collapse-btn i { font-size: 14px; transition: transform var(--sb-speed) ease; }
+
+/* ---------- Overlay drawer ---------- */
+.sb-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .45);
+    z-index: 1040;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--sb-speed) ease, visibility var(--sb-speed) ease;
+}
+
+/* ---------- Topbar mobile (layout B) ---------- */
+.sb-topbar {
+    display: none;
+}
+
+/* =========================================================
+   DESKTOP >= 1200px : collapse ke rail ikon
+   ========================================================= */
+@media (min-width: 1200px) {
+    .sb-collapse-btn { display: inline-flex; }
+    .screen-cover, .sb-overlay { display: none !important; }
+
+    html.sb-collapsed .sidebar {
+        width: var(--sb-rail) !important;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+        overflow-x: hidden;
+        scrollbar-width: none;
+    }
+    html.sb-collapsed .sidebar::-webkit-scrollbar { display: none; }
+    html.sb-collapsed .sb-collapse-btn { right: 23px; }
+    html.sb-collapsed .sb-collapse-btn i { transform: rotate(180deg); }
+
+    html.sb-collapsed .sidebar-logo {
+        margin-top: 26px;
+        padding: 0 !important;
+        justify-content: center !important;
+    }
+    html.sb-collapsed .sidebar-logo span { display: none !important; }
+    html.sb-collapsed .sidebar-logo img {
+        width: 40px !important;
+        height: 40px !important;
+        margin-bottom: 0 !important;
+    }
+
+    html.sb-collapsed .sidebar-title {
+        font-size: 0 !important;
+        line-height: 0 !important;
+        height: 1px;
+        background: #EEF0F5;
+        margin: 18px 6px 14px !important;
+        overflow: hidden;
+    }
+
+    html.sb-collapsed .sidebar-item {
+        justify-content: center !important;
+        padding: 0 !important;
+    }
+    html.sb-collapsed .sidebar-item i,
+    html.sb-collapsed .sidebar-item svg {
+        margin-right: 0 !important;
+        text-align: center;
+    }
+    html.sb-collapsed .sidebar-item span { display: none !important; }
+
+    /* Layout A: kolom navbar menyempit, kolom konten melebar */
+    .col-navbar { transition: flex-basis var(--sb-speed) ease, max-width var(--sb-speed) ease, width var(--sb-speed) ease; }
+    html.sb-collapsed .row > .col-navbar {
+        flex: 0 0 104px !important;
+        width: 104px !important;
+        max-width: 104px !important;
+    }
+    html.sb-collapsed .row > .col-navbar ~ .col-xl-9 {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0;
+    }
+
+    /* Layout B */
+    .main-content { transition: margin-left var(--sb-speed) ease; }
+    html.sb-collapsed .main-content { margin-left: var(--sb-rail) !important; }
+}
+
+/* =========================================================
+   MOBILE / TABLET < 1200px : sidebar jadi drawer
+   ========================================================= */
+@media (max-width: 1199.98px) {
+    .sidebar {
+        width: var(--sb-width) !important;
+        max-width: 85vw;
+        transform: translateX(-105%);
+        z-index: 1045 !important;
+        box-shadow: none;
+        padding-bottom: 40px !important;
+    }
+    html.sb-open .sidebar {
+        transform: translateX(0);
+        box-shadow: 4px 0 24px rgba(0, 0, 0, .18);
+    }
+    html.sb-open .sb-overlay {
+        opacity: 1;
+        visibility: visible;
+    }
+    html.sb-open, html.sb-open body { overflow: hidden; }
+
+    /* Layout A: kolom navbar selalu ada di DOM tapi keluar dari flow */
+    .row > .col-navbar,
+    .row > .col-navbar.d-none {
+        display: block !important;
+        position: absolute !important;
+        width: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        flex: 0 0 0 !important;
+    }
+    .screen-cover { display: none !important; }
+    body > .row { margin-left: 0; margin-right: 0; }
+
+    /* Layout B: konten penuh + topbar dengan hamburger */
+    .main-content {
+        margin-left: 0 !important;
+        padding: 0 16px 24px !important;
+    }
+    .sb-topbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        background: #F8F8FA;
+        margin: 0 -16px 12px;
+        padding: 12px 16px;
+    }
+    .sb-topbar .sb-hamburger {
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, .06);
+        color: #121F3E;
+        font-size: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .sb-topbar .sb-topbar-title {
+        font-weight: 600;
+        font-size: 16px;
+        color: #121F3E;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+    }
+}
+
+/* =========================================================
+   Responsif konten (umum)
+   ========================================================= */
+img, canvas, video, iframe { max-width: 100%; }
+.table-responsive { -webkit-overflow-scrolling: touch; }
+.sb-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767.98px) {
+    /* Layout A: header .nav */
+    .nav { padding-left: 14px !important; padding-right: 14px !important; }
+    .nav-title { font-size: 20px !important; }
+    .nav-input-container, .nav-input-group { width: 100% !important; max-width: 100%; }
+    .nav-input { min-width: 0; width: 100% !important; }
+    .content { padding-left: 14px !important; padding-right: 14px !important; }
+
+    /* Layout B: header halaman */
+    .page-header {
+        padding: 20px !important;
+        border-radius: 16px !important;
+        margin-bottom: 20px !important;
+    }
+    .page-header h1, .page-header .h1 { font-size: 1.35rem !important; line-height: 1.35; }
+    .page-header h2, .page-header .h2 { font-size: 1.2rem !important; }
+    .page-header p { font-size: 13px; }
+
+    /* Kartu */
+    .data-card, .content-card, .form-card, .card-modern, .filter-card, .table-card, .chart-card {
+        padding: 16px !important;
+        border-radius: 16px !important;
+    }
+    .data-card, .content-card, .table-card { max-width: 100%; }
+    .stats-card, .statistics-card, .stat-card { padding: 18px !important; }
+    .stats-number, .statistics-value, .stat-number { font-size: 24px !important; }
+
+    /* Baris tombol/filter boleh wrap */
+    .d-flex.justify-content-between { flex-wrap: wrap; gap: 8px; }
+    .btn-group { flex-wrap: wrap; }
+    .d-flex.gap-2, .d-flex.gap-3 { flex-wrap: wrap; }
+    .filter-tabs { flex-wrap: wrap; gap: 8px !important; }
+    .filter-tab { padding: 8px 14px !important; font-size: 13px; }
+    .btn-modern { white-space: normal; }
+
+    /* Halaman Settings: label di atas, input selebar layar */
+    .setting-item { flex-direction: column; align-items: flex-start !important; gap: 10px; }
+    .setting-control { margin-left: 0 !important; width: 100%; flex-wrap: wrap; }
+    .setting-control .form-modern,
+    .setting-control input[type="text"],
+    .setting-control input[type="file"],
+    .setting-control textarea,
+    .setting-control select { width: 100% !important; max-width: 100%; }
+    .setting-control > div { min-width: 0; flex: 1 1 auto; }
+    .table { font-size: 13px; }
+    .table th, .table td { white-space: nowrap; }
+
+    /* Modal pas di layar */
+    .modal-dialog { margin: .5rem; max-width: calc(100% - 1rem); }
+    .modal-dialog.modal-lg, .modal-dialog.modal-xl { max-width: calc(100% - 1rem); }
+
+    .row { --bs-gutter-x: 1rem; }
+}

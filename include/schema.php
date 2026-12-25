@@ -85,4 +85,14 @@ function ensure_schema($c = null)
             INDEX idx_kelas (kode_kelas)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
+
+    // 5. Status pembayaran yang dipilih saat input (DP / Cicil / Lunas).
+    //    Baris lama tetap NULL (status dihitung dari nominal).
+    if (!schema_col($c, 'pembayaran', 'status_bayar')) {
+        try {
+            mysqli_query($c, "ALTER TABLE pembayaran ADD COLUMN status_bayar ENUM('DP','CICIL','LUNAS') NULL AFTER nominal");
+        } catch (mysqli_sql_exception $ex) {
+            // Request lain menambahkan kolom di saat bersamaan (Duplicate column) — abaikan.
+        }
+    }
 }

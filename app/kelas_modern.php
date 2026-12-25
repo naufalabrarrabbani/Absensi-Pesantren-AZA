@@ -390,6 +390,8 @@ if (!$classes_query) {
             font-size: 14px;
         }
     </style>
+    <link rel="stylesheet" href="assets/sidebar.css?v=3">
+    <script src="assets/sidebar.js?v=1"></script>
 </head>
 <body>
     <!-- Sidebar -->
