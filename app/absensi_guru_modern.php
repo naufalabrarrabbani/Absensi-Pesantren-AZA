@@ -614,6 +614,10 @@ $skr = date('Y-m-d');
                     <i class="fas fa-calendar-alt"></i>
                     <span>Rekap Custom</span>
                 </a>
+                <a href="pembayaran_modern.php" class="sidebar-item" onclick="toggleActive(this)">
+                    <i class="fas fa-money-bill-wave"></i>
+                    <span>Pembayaran Siswa</span>
+                </a>
 
                 <a href="area_modern.php" class="sidebar-item" onclick="toggleActive(this)">
                     <i class="fas fa-map-marker-alt"></i>

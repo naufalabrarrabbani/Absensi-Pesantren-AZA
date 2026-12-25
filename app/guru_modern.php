@@ -5,6 +5,21 @@ include '../sync_guru_photos.php';
 // memulai session
 session_start();
 error_reporting(0);
+require_once '../include/auth.php';
+require_once '../include/schema.php';
+require_once '../include/wali_sync.php';
+ensure_schema($GLOBALS["___mysqli_ston"]);
+wali_heal($GLOBALS["___mysqli_ston"]);
+$wali_map = wali_map($GLOBALS["___mysqli_ston"]);
+$kelas_opts = wali_kelas_options($GLOBALS["___mysqli_ston"]);
+function wali_select_html($id, $kelas_opts) {
+    $h = '<select class="form-modern" id="' . $id . '" name="wali_kode"><option value="">-- Bukan wali kelas --</option>';
+    foreach ($kelas_opts as $k) {
+        $h .= '<option value="' . e($k['kode_kelas']) . '">' . e($k['nama_kelas'])
+            . ($k['wali'] ? ' (saat ini: ' . e($k['wali']) . ($k['wali_nip'] ? '' : ' - belum tertaut') . ')' : ' (kosong)') . '</option>';
+    }
+    return $h . '</select>';
+}
 
 // Auto sync foto guru
 syncGuruPhotos();
@@ -573,6 +588,10 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                     <i class="fas fa-calendar-alt"></i>
                     <span>Rekap Custom</span>
                 </a>
+                <a href="pembayaran_modern.php" class="sidebar-item" onclick="toggleActive(this)">
+                    <i class="fas fa-money-bill-wave"></i>
+                    <span>Pembayaran Siswa</span>
+                </a>
 
                 <a href="area_modern.php" class="sidebar-item" onclick="toggleActive(this)">
                     <i class="fas fa-map-marker-alt"></i>
@@ -686,6 +705,17 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                 <strong>Peringatan!</strong> NIP sudah terdaftar. Gunakan NIP yang berbeda.
                                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
                               </div>';
+                    } elseif (in_array($pesan, ['pw_ok', 'pw_nonaktif', 'pw_pendek', 'pw_gagal'], true)) {
+                        $pwMsg = [
+                            'pw_ok' => ['success', 'Password login guru berhasil disimpan. Guru bisa login di halaman Login Guru dengan NIP.'],
+                            'pw_nonaktif' => ['success', 'Akun login guru dinonaktifkan.'],
+                            'pw_pendek' => ['warning', 'Password minimal 6 karakter.'],
+                            'pw_gagal' => ['danger', 'Gagal menyimpan password. Silakan ulangi.'],
+                        ][$pesan];
+                        echo '<div class="alert alert-' . $pwMsg[0] . ' alert-dismissible fade show" role="alert" style="border-radius: 12px; margin-bottom: 20px;">
+                                <i class="fas fa-key me-2"></i>' . e($pwMsg[1]) . '
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                              </div>';
                     } elseif ($pesan == 'data_not_found') {
                         echo '<div class="alert alert-warning alert-dismissible fade show" role="alert" style="border-radius: 12px; border: none; background: linear-gradient(135deg, #FF9800 0%, #f57c00 100%); color: white; margin-bottom: 20px;">
                                 <i class="fas fa-exclamation-circle me-2"></i>
@@ -735,6 +765,7 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                             <th>NIP</th>
                                             <th>Nama</th>
                                             <th>Mata Pelajaran</th>
+                                            <th>Wali Kelas</th>
                                             <th>Status</th>
                                             <th>Aksi</th>
                                         </tr>
@@ -769,9 +800,21 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                             </td>
                                             <td><?= $teacher['mata_pelajaran'] ?: 'Belum ditentukan'; ?></td>
                                             <td>
+                                                <?php if (!empty($wali_map[$teacher['nip']])) {
+                                                    foreach ($wali_map[$teacher['nip']] as $wk) { ?>
+                                                        <span class="badge bg-primary-subtle text-primary-emphasis" style="font-size:12px"><i class="fas fa-school me-1"></i><?= e($wk['nama_kelas']); ?></span>
+                                                <?php } } else { ?>
+                                                    <small class="text-muted">-</small>
+                                                <?php } ?>
+                                            </td>
+                                            <td>
                                                 <span class="status-badge status-active">
                                                     Aktif
                                                 </span>
+                                                <br><small class="<?= !empty($teacher['password']) ? 'text-success' : 'text-muted'; ?>">
+                                                    <i class="fas <?= !empty($teacher['password']) ? 'fa-unlock' : 'fa-lock'; ?>"></i>
+                                                    <?= !empty($teacher['password']) ? 'Akun login aktif' : 'Belum bisa login'; ?>
+                                                </small>
                                             </td>
                                             <td>
                                                 <div class="action-buttons">
@@ -780,6 +823,9 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                                     </button>
                                                     <button class="btn-modern warning" onclick="editTeacher(<?= $teacher['id']; ?>)" title="Edit">
                                                         <i class="fas fa-edit"></i>
+                                                    </button>
+                                                    <button class="btn-modern secondary" onclick="openPwModal(<?= (int) $teacher['id']; ?>, '<?= e(addslashes($teacher['nama'])); ?>', <?= !empty($teacher['password']) ? 'true' : 'false'; ?>)" title="Atur Password Login">
+                                                        <i class="fas fa-key"></i>
                                                     </button>
                                                     <a href="../controller/guru_delete.php?id=<?= $teacher['id']; ?>" class="btn-modern danger" onclick="return confirm('Yakin ingin menghapus guru <?= $teacher['nama']; ?>?')" title="Hapus">
                                                         <i class="fas fa-trash"></i>
@@ -887,6 +933,15 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                                     <input type="text" class="form-modern" id="lokasi" name="lokasi" placeholder="Masukkan lokasi">
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="form-group-modern">
+                            <label for="wali_kode" class="form-label-modern">
+                                <i class="fas fa-school me-1"></i>
+                                Wali Kelas
+                            </label>
+                            <?= wali_select_html('wali_kode', $kelas_opts); ?>
+                            <small class="text-muted">Tersambung otomatis dengan menu Master Data &rsaquo; Kelas.</small>
                         </div>
 
                         <div class="form-group-modern">
@@ -1008,6 +1063,15 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                         </div>
 
                         <div class="form-group-modern">
+                            <label for="edit_wali_kode" class="form-label-modern">
+                                <i class="fas fa-school me-1"></i>
+                                Wali Kelas
+                            </label>
+                            <?= wali_select_html('edit_wali_kode', $kelas_opts); ?>
+                            <small class="text-muted">Tersambung otomatis dengan menu Master Data &rsaquo; Kelas.</small>
+                        </div>
+
+                        <div class="form-group-modern">
                             <label for="edit_foto" class="form-label-modern">
                                 <i class="fas fa-camera me-1"></i>
                                 Foto Guru (Kosongkan jika tidak diubah)
@@ -1083,6 +1147,33 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal Password Login Guru -->
+    <div class="modal fade" id="pwModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="post" action="../controller/guru_password.php" class="modal-content">
+                <?= csrf_field(); ?>
+                <input type="hidden" name="id" id="pw_id">
+                <input type="hidden" name="aksi" id="pw_aksi" value="set">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-key me-2"></i>Password Login Guru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Guru: <strong id="pw_nama"></strong></p>
+                    <p class="small text-muted" id="pw_info"></p>
+                    <label class="form-label">Password baru (min. 6 karakter)</label>
+                    <input type="text" name="password" id="pw_input" class="form-control" minlength="6" autocomplete="new-password">
+                    <small class="text-muted">Guru login di <code>login_guru.php</code> memakai NIP + password ini.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-outline-danger me-auto" id="pw_off" onclick="document.getElementById('pw_aksi').value='nonaktif'; document.getElementById('pw_input').removeAttribute('required'); return confirm('Nonaktifkan login guru ini?');">Nonaktifkan</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" onclick="document.getElementById('pw_aksi').value='set'; document.getElementById('pw_input').setAttribute('required','required');">Simpan</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1248,6 +1339,15 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
         }
 
         // Edit teacher function
+        function openPwModal(id, nama, aktif) {
+            document.getElementById('pw_id').value = id;
+            document.getElementById('pw_nama').textContent = nama;
+            document.getElementById('pw_input').value = '';
+            document.getElementById('pw_info').textContent = aktif ? 'Akun sudah aktif. Isi password baru untuk mereset.' : 'Akun belum aktif. Isi password untuk mengaktifkan login.';
+            document.getElementById('pw_off').style.display = aktif ? '' : 'none';
+            new bootstrap.Modal(document.getElementById('pwModal')).show();
+        }
+
         function editTeacher(id) {
             fetch(`../controller/guru_get.php?id=${id}`)
                 .then(response => response.json())
@@ -1261,6 +1361,7 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                         document.getElementById('edit_no_telp').value = teacher.no_telp;
                         document.getElementById('edit_jenis_kelamin').value = teacher.jenis_kelamin;
                         document.getElementById('edit_lokasi').value = teacher.lokasi;
+                        document.getElementById('edit_wali_kode').value = teacher.wali_kode || '';
                         
                         const modal = new bootstrap.Modal(document.getElementById('editTeacherModal'));
                         modal.show();

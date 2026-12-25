@@ -1,5 +1,8 @@
 <?php
 include '../include/koneksi.php';
+require_once '../include/auth.php';
+require_admin('../');
+require_once '../include/wali_sync.php';
 
 if ($_POST) {
     $nama = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $_POST['nama']);
@@ -96,6 +99,9 @@ if ($_POST) {
               VALUES ('$nama', '$nip', '$mata_pelajaran', '$no_telp', '$jenis_kelamin', '$agama', '$lokasi', '$area', '$sub_area', '$foto_name', CURDATE())";
     
     if (mysqli_query($GLOBALS["___mysqli_ston"], $query)) {
+        if (!empty($_POST['wali_kode'])) {
+            wali_set($GLOBALS["___mysqli_ston"], $_POST['nip'], trim($_POST['wali_kode']));
+        }
         $success_msg = urlencode($debug_message . ' | Foto: ' . ($foto_name ?: 'Using default avatar'));
         header('Location: ../app/guru_modern.php?pesan=berhasil&debug=' . $success_msg);
     } else {

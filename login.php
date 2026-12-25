@@ -337,6 +337,10 @@ $skr = date('Y-m-d');
 
         <!-- Back to Home -->
         <div class="back-home">
+            <a href="login_guru.php" class="back-link" style="margin-right:16px">
+                <i class="fas fa-chalkboard-teacher"></i>
+                Login Guru
+            </a>
             <a href="index.php" class="back-link">
                 <i class="fas fa-arrow-left"></i>
                 Kembali ke Home
@@ -394,7 +398,10 @@ $skr = date('Y-m-d');
         });
 
         // Show error message if login failed (you can modify this based on your error handling)
-        if (window.location.search.includes('error=1')) {
+        if (/[?&]error=(1|locked)/.test(window.location.search)) {
+            if (window.location.search.includes('error=locked')) {
+                document.getElementById('errorMessage').textContent = 'Terlalu banyak percobaan gagal. Coba lagi 5 menit lagi.';
+            }
             document.getElementById('errorMessage').style.display = 'block';
             document.getElementById('username').classList.add('error');
             document.getElementById('password').classList.add('error');

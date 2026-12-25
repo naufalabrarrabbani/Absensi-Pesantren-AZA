@@ -1,5 +1,8 @@
 <?php
 include '../include/koneksi.php';
+require_once '../include/auth.php';
+require_admin('../');
+require_once '../include/wali_sync.php';
 
 if ($_POST && isset($_POST['id'])) {
     $id = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $_POST['id']);
@@ -61,6 +64,11 @@ if ($_POST && isset($_POST['id'])) {
               WHERE id = '$id'";
     
     if (mysqli_query($GLOBALS["___mysqli_ston"], $query)) {
+        // Nama/NIP baru ikut ke kelas yang diwalikan, lalu terapkan pilihan wali kelas.
+        wali_sync_guru($GLOBALS["___mysqli_ston"], $guru['nip'], $_POST['nip'], $_POST['nama']);
+        if (isset($_POST['wali_kode'])) {
+            wali_set($GLOBALS["___mysqli_ston"], $_POST['nip'], trim($_POST['wali_kode']));
+        }
         header('Location: ../app/guru_modern.php?pesan=update_berhasil');
     } else {
         header('Location: ../app/guru_modern.php?pesan=update_gagal');

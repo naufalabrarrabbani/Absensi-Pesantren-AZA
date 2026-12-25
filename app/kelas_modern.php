@@ -2,6 +2,9 @@
 include '../include/koneksi.php';
 session_start();
 error_reporting(0);
+require_once '../include/auth.php';
+require_once '../include/schema.php';
+require_once '../include/wali_sync.php';
 
 // Check if user is logged in
 if (!isset($_SESSION['username'])) {
@@ -17,6 +20,23 @@ if (mysqli_num_rows($check_table) == 0) {
 }
 
 $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * from aplikasi"));
+ensure_schema($GLOBALS["___mysqli_ston"]);
+wali_heal($GLOBALS["___mysqli_ston"]);
+
+// Daftar guru untuk dropdown wali kelas
+$guru_list = [];
+$gq = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT nip, nama FROM guru ORDER BY nama");
+while ($gq && $g = mysqli_fetch_assoc($gq)) {
+    $guru_list[$g['nip']] = $g['nama'];
+}
+// Wali kelas dipilih dari guru (NIP); nama ikut disimpan agar laporan lama tetap jalan.
+function kelas_wali_from_post($guru_list) {
+    $nip = trim($_POST['wali_nip'] ?? '');
+    if ($nip !== '' && isset($guru_list[$nip])) {
+        return [$nip, $guru_list[$nip]];
+    }
+    return [null, trim($_POST['wali_kelas'] ?? '')];
+}
 
 // Handle form submissions
 if ($_POST) {
@@ -27,14 +47,15 @@ if ($_POST) {
                 $nama_kelas = $_POST['nama_kelas'];
                 $tingkat = $_POST['tingkat'];
                 $jurusan = $_POST['jurusan'];
-                $wali_kelas = $_POST['wali_kelas'];
+                [$wali_nip, $wali_kelas] = kelas_wali_from_post($guru_list);
                 $kapasitas = $_POST['kapasitas'];
                 
-                $query = "INSERT INTO kelas (kode_kelas, nama_kelas, tingkat, jurusan, wali_kelas, kapasitas) VALUES (?, ?, ?, ?, ?, ?)";
+                $query = "INSERT INTO kelas (kode_kelas, nama_kelas, tingkat, jurusan, wali_kelas, wali_nip, kapasitas) VALUES (?, ?, ?, ?, ?, ?, ?)";
                 $stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], $query);
-                mysqli_stmt_bind_param($stmt, "sssssi", $kode_kelas, $nama_kelas, $tingkat, $jurusan, $wali_kelas, $kapasitas);
+                mysqli_stmt_bind_param($stmt, "ssssssi", $kode_kelas, $nama_kelas, $tingkat, $jurusan, $wali_kelas, $wali_nip, $kapasitas);
                 
                 if (mysqli_stmt_execute($stmt)) {
+                    if ($wali_nip) { wali_set($GLOBALS["___mysqli_ston"], $wali_nip, $kode_kelas); }
                     $success_message = "Kelas berhasil ditambahkan!";
                 } else {
                     $error_message = "Gagal menambahkan kelas!";
@@ -47,18 +68,30 @@ if ($_POST) {
                 $nama_kelas = $_POST['nama_kelas'];
                 $tingkat = $_POST['tingkat'];
                 $jurusan = $_POST['jurusan'];
-                $wali_kelas = $_POST['wali_kelas'];
+                [$wali_nip, $wali_kelas] = kelas_wali_from_post($guru_list);
                 $kapasitas = $_POST['kapasitas'];
                 $status = $_POST['status'];
                 
-                $query = "UPDATE kelas SET kode_kelas=?, nama_kelas=?, tingkat=?, jurusan=?, wali_kelas=?, kapasitas=?, status=? WHERE id=?";
+                $query = "UPDATE kelas SET kode_kelas=?, nama_kelas=?, tingkat=?, jurusan=?, wali_kelas=?, wali_nip=?, kapasitas=?, status=? WHERE id=?";
                 $stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], $query);
-                mysqli_stmt_bind_param($stmt, "sssssisi", $kode_kelas, $nama_kelas, $tingkat, $jurusan, $wali_kelas, $kapasitas, $status, $id);
+                mysqli_stmt_bind_param($stmt, "ssssssisi", $kode_kelas, $nama_kelas, $tingkat, $jurusan, $wali_kelas, $wali_nip, $kapasitas, $status, $id);
                 
                 if (mysqli_stmt_execute($stmt)) {
+                    if ($wali_nip) { wali_set($GLOBALS["___mysqli_ston"], $wali_nip, $kode_kelas); }
                     $success_message = "Kelas berhasil diupdate!";
                 } else {
                     $error_message = "Gagal mengupdate kelas! Error: " . mysqli_error($GLOBALS["___mysqli_ston"]);
+                }
+                break;
+
+            case 'link_wali':
+                $kode_kelas = $_POST['kode_kelas'] ?? '';
+                $wali_nip = $_POST['wali_nip'] ?? '';
+                if ($wali_nip !== '' && isset($guru_list[$wali_nip])) {
+                    wali_set($GLOBALS["___mysqli_ston"], $wali_nip, $kode_kelas);
+                    $success_message = "Wali kelas " . htmlspecialchars($kode_kelas) . " ditautkan ke " . htmlspecialchars($guru_list[$wali_nip]) . ".";
+                } else {
+                    $error_message = "Pilih guru terlebih dahulu.";
                 }
                 break;
         }
@@ -80,7 +113,13 @@ if (isset($_GET['delete']) && !empty($_GET['delete'])) {
 }
 
 // Get all classes
-$classes_query = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM kelas ORDER BY tingkat ASC, kode_kelas ASC");
+$classes_query = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT k.*, g.nama AS guru_nama FROM kelas k LEFT JOIN guru g ON g.nip = k.wali_nip ORDER BY k.tingkat ASC, k.kode_kelas ASC");
+$unlinked = [];
+while ($classes_query && $u = mysqli_fetch_assoc($classes_query)) {
+    if (empty($u['wali_nip'])) { $unlinked[] = $u; }
+}
+// Guru yang sudah menjadi wali kelas lain (untuk keterangan dropdown)
+$wali_map = wali_map($GLOBALS["___mysqli_ston"]);
 if (!$classes_query) {
     $error_message = "Error mengambil data kelas: " . mysqli_error($GLOBALS["___mysqli_ston"]);
     $total_classes = 0;
@@ -389,6 +428,10 @@ if (!$classes_query) {
             <i class="fas fa-calendar-alt"></i>
             <span>Rekap Custom</span>
         </a>
+        <a href="pembayaran_modern.php" class="sidebar-item">
+            <i class="fas fa-money-bill-wave"></i>
+            <span>Pembayaran Siswa</span>
+        </a>
 
         <h5 class="sidebar-title">Master Data</h5>
         <a href="kelas_modern.php" class="sidebar-item active">
@@ -443,6 +486,30 @@ if (!$classes_query) {
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
+
+        <?php if (!empty($unlinked)) { ?>
+        <div class="data-card mb-4" style="border-left:4px solid #ffc107">
+            <h6 class="mb-1"><i class="fas fa-unlink text-warning me-2"></i><?= count($unlinked); ?> kelas belum tersambung ke data Guru</h6>
+            <p class="small text-muted mb-3">Pilih guru wali untuk tiap kelas. Setelah tersambung, nama wali mengikuti menu Guru dan guru tersebut bisa membuka dashboard pembayaran kelasnya.</p>
+            <?php foreach ($unlinked as $u) { ?>
+            <form method="post" class="row g-2 align-items-center mb-2">
+                <input type="hidden" name="action" value="link_wali">
+                <input type="hidden" name="kode_kelas" value="<?= e($u['kode_kelas']); ?>">
+                <div class="col-12 col-md-4"><strong><?= e($u['nama_kelas']); ?></strong>
+                    <small class="text-muted d-block">Tertulis: <?= $u['wali_kelas'] !== '' ? e($u['wali_kelas']) : '<em>kosong</em>'; ?></small></div>
+                <div class="col-8 col-md-5">
+                    <select name="wali_nip" class="form-select form-select-sm" required>
+                        <option value="">-- Pilih guru --</option>
+                        <?php foreach ($guru_list as $gnip => $gnama) { ?>
+                            <option value="<?= e($gnip); ?>"><?= e($gnama); ?><?= !empty($wali_map[$gnip]) ? ' (wali ' . e($wali_map[$gnip][0]['nama_kelas']) . ')' : ''; ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <div class="col-4 col-md-3 d-grid"><button class="btn btn-sm btn-warning"><i class="fas fa-link me-1"></i>Tautkan</button></div>
+            </form>
+            <?php } ?>
+        </div>
+        <?php } ?>
 
         <!-- Statistics Cards -->
         <div class="row mb-4">
@@ -541,7 +608,14 @@ if (!$classes_query) {
                                 <span class="badge bg-primary">Kelas <?= htmlspecialchars($class['tingkat']); ?></span>
                             </td>
                             <td><?= htmlspecialchars($class['jurusan']) ?: '-'; ?></td>
-                            <td><?= htmlspecialchars($class['wali_kelas']) ?: '-'; ?></td>
+                            <td>
+                                <?php if (!empty($class['wali_nip'])) { ?>
+                                    <?= htmlspecialchars($class['guru_nama']); ?><br><small class="text-muted">NIP <?= htmlspecialchars($class['wali_nip']); ?></small>
+                                <?php } elseif (!empty($class['wali_kelas'])) { ?>
+                                    <span class="text-muted"><?= htmlspecialchars($class['wali_kelas']); ?></span>
+                                    <br><small class="text-warning"><i class="fas fa-unlink"></i> tidak ada di data guru</small>
+                                <?php } else { ?>-<?php } ?>
+                            </td>
                             <td>
                                 <i class="fas fa-users me-1"></i><?= htmlspecialchars($class['kapasitas']); ?> siswa
                             </td>
@@ -628,8 +702,13 @@ if (!$classes_query) {
                         <div class="row">
                             <div class="col-md-8 mb-3">
                                 <label class="form-label">Wali Kelas</label>
-                                <input type="text" class="form-control" name="wali_kelas" 
-                                       placeholder="Nama lengkap wali kelas">
+                                <select class="form-select" name="wali_nip">
+                                    <option value="">-- Pilih guru --</option>
+                                    <?php foreach ($guru_list as $gnip => $gnama) { ?>
+                                        <option value="<?= e($gnip) ?>"><?= e($gnama) ?> (<?= e($gnip) ?>)</option>
+                                    <?php } ?>
+                                </select>
+                                <small class="text-muted">Satu guru = satu kelas. Nama wali mengikuti menu Guru.</small>
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">Kapasitas</label>
@@ -693,7 +772,14 @@ if (!$classes_query) {
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Wali Kelas</label>
-                                <input type="text" class="form-control" name="wali_kelas" id="edit_wali_kelas">
+                                <select class="form-select" name="wali_nip" id="edit_wali_nip">
+                                    <option value="">-- Pilih guru --</option>
+                                    <?php foreach ($guru_list as $gnip => $gnama) { ?>
+                                        <option value="<?= e($gnip) ?>"><?= e($gnama) ?> (<?= e($gnip) ?>)</option>
+                                    <?php } ?>
+                                </select>
+                                <input type="hidden" name="wali_kelas" id="edit_wali_kelas">
+                                <small class="text-muted" id="edit_wali_hint"></small>
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label class="form-label">Kapasitas</label>
@@ -760,6 +846,9 @@ if (!$classes_query) {
             document.getElementById('edit_tingkat').value = classData.tingkat;
             document.getElementById('edit_jurusan').value = classData.jurusan || '';
             document.getElementById('edit_wali_kelas').value = classData.wali_kelas || '';
+            document.getElementById('edit_wali_nip').value = classData.wali_nip || '';
+            document.getElementById('edit_wali_hint').textContent = (!classData.wali_nip && classData.wali_kelas)
+                ? 'Tertulis "' + classData.wali_kelas + '" tapi belum ditautkan ke akun guru. Pilih gurunya.' : '';
             document.getElementById('edit_kapasitas').value = classData.kapasitas;
             document.getElementById('edit_status').value = classData.status;
             
