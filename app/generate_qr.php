@@ -22,6 +22,17 @@ $t_karyawan = mysqli_num_rows($s_karyawan);
 // Query untuk data guru
 $s_guru = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * from guru ORDER BY nama ASC");
 $t_guru = mysqli_num_rows($s_guru);
+
+// Peta kode kelas -> nama kelas, dan daftar kelas yang punya siswa
+$kelas_map = [];
+$kq = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT kode_kelas, nama_kelas FROM kelas");
+while ($kr = mysqli_fetch_assoc($kq)) { $kelas_map[$kr['kode_kelas']] = $kr['nama_kelas']; }
+$kelas_list = [];
+$kq = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT job_title, COUNT(*) AS jml FROM karyawan WHERE job_title IS NOT NULL AND job_title <> '' GROUP BY job_title");
+while ($kr = mysqli_fetch_assoc($kq)) {
+    $kelas_list[] = ['kode' => $kr['job_title'], 'nama' => $kelas_map[$kr['job_title']] ?? $kr['job_title'], 'jml' => (int)$kr['jml']];
+}
+usort($kelas_list, function ($a, $b) { return strnatcasecmp($a['nama'], $b['nama']); });
 ?>
 <!doctype html>
 <html lang="en">
@@ -377,7 +388,24 @@ $t_guru = mysqli_num_rows($s_guru);
         .progress-container.show {
             display: block;
         }
-    </style>
+    
+        .mode-panel { background: #f8f9fc; border-radius: 14px; padding: 16px; margin-top: 18px; }
+        .mode-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .mode-tab { border: 2px solid #e5e8f0; background: #fff; border-radius: 10px; padding: 8px 16px; font-size: 14px; font-weight: 500; color: #121F3E; cursor: pointer; }
+        .mode-tab.active { background: #4640DE; border-color: #4640DE; color: #fff; }
+        .mode-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+        .mode-fields .fld { flex: 1 1 220px; min-width: 200px; position: relative; }
+        .mode-fields label { font-size: 13px; font-weight: 500; margin-bottom: 4px; display: block; color: #4a5568; }
+        .mode-fields select, .mode-fields input[type=text] { width: 100%; padding: 10px 12px; border: 2px solid #e5e8f0; border-radius: 10px; font: inherit; font-size: 14px; background: #fff; }
+        .mode-fields select:focus, .mode-fields input:focus { outline: none; border-color: #4640DE; }
+        .mode-count { font-size: 13px; color: #6b7690; margin-top: 10px; }
+        .suggest { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 2px solid #e5e8f0; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,.12); z-index: 20; max-height: 260px; overflow-y: auto; }
+        .suggest .item { padding: 9px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+        .suggest .item small { color: #6b7690; white-space: nowrap; }
+        .suggest .item:hover, .suggest .item.active { background: #eceafc; }
+        .suggest .empty { padding: 10px 12px; color: #8a93a8; font-size: 13px; }
+        .qr-canvas { width: 200px; height: 200px; }
+</style>
 
     <title><?= $d_aplikasi['nama_aplikasi']; ?> - Generate QR Code</title>
 </head>
@@ -489,7 +517,7 @@ $t_guru = mysqli_num_rows($s_guru);
                         </div>
                         <div>
                             <button class="btn-generate" onclick="generateAllQR()">
-                                <i class="fas fa-qrcode"></i> Generate All QR
+                                <i class="fas fa-qrcode"></i> Generate QR
                             </button>
                             <button class="btn-download-all" onclick="downloadAllQR()" id="downloadAllBtn" disabled>
                                 <i class="fas fa-download"></i> Download All
@@ -498,6 +526,28 @@ $t_guru = mysqli_num_rows($s_guru);
                                 <i class="fas fa-test"></i> Test QR
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Pilihan generate -->
+                    <div class="mode-panel">
+                        <div class="mode-tabs" id="modeTabs"></div>
+                        <div class="mode-fields">
+                            <div class="fld" id="fldKelas" style="display:none;">
+                                <label for="selKelas">Kelas</label>
+                                <select id="selKelas" onchange="onKelasChange()">
+                                    <option value="">-- Pilih Kelas --</option>
+                                    <?php foreach ($kelas_list as $k): ?>
+                                        <option value="<?= htmlspecialchars($k['kode']); ?>"><?= htmlspecialchars($k['nama']); ?> (<?= $k['jml']; ?> siswa)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="fld" id="fldNama" style="display:none;">
+                                <label for="cariNama" id="lblNama">Nama Siswa</label>
+                                <input type="text" id="cariNama" autocomplete="off" placeholder="Ketik nama...">
+                                <div class="suggest" id="suggest" style="display:none;"></div>
+                            </div>
+                        </div>
+                        <div class="mode-count" id="modeCount"></div>
                     </div>
 
                     <!-- Progress Bar -->
@@ -557,7 +607,9 @@ $t_guru = mysqli_num_rows($s_guru);
                 echo "id: '" . addslashes($siswa['nik']) . "',";
                 echo "nama: '" . addslashes($siswa['nama']) . "',";
                 echo "area: '" . addslashes($siswa['area']) . "',";
-                echo "lokasi: '" . addslashes($siswa['lokasi']) . "'";
+                echo "lokasi: '" . addslashes($siswa['lokasi']) . "',";
+                echo "kelas: '" . addslashes($siswa['job_title']) . "',";
+                echo "kelasNama: '" . addslashes($kelas_map[$siswa['job_title']] ?? $siswa['job_title']) . "'";
                 echo "}";
             } 
             ?>
@@ -620,218 +672,265 @@ $t_guru = mysqli_num_rows($s_guru);
             currentSection = section;
             allQRsGenerated = false;
             document.getElementById('downloadAllBtn').disabled = true;
+            initModePanel();
+        }
+
+        // ===== Render QR bergaya (mata "daun" + logo sekolah di tengah) =====
+        const LOGO_SRC = '../images/logo_qr.png';
+        const QR_PREVIEW = 300;     // kanvas tampilan (ringan di memori)
+        const QR_DOWNLOAD = 800;    // resolusi file yang diunduh (dirender saat download)
+        let logoImg = null;
+        const logoReady = new Promise(function (resolve) {
+            const i = new Image();
+            i.onload = function () { logoImg = i; resolve(i); };
+            i.onerror = function () { console.warn('Logo QR tidak dapat dimuat, QR dibuat tanpa logo'); resolve(null); };
+            i.src = LOGO_SRC;
+        });
+
+        function roundRect(ctx, x, y, w, h, tl, tr, br, bl) {
+            ctx.beginPath();
+            ctx.moveTo(x + tl, y);
+            ctx.lineTo(x + w - tr, y); ctx.arcTo(x + w, y, x + w, y + tr, tr || 0.0001);
+            ctx.lineTo(x + w, y + h - br); ctx.arcTo(x + w, y + h, x + w - br, y + h, br || 0.0001);
+            ctx.lineTo(x + bl, y + h); ctx.arcTo(x, y + h, x, y + h - bl, bl || 0.0001);
+            ctx.lineTo(x, y + tl); ctx.arcTo(x, y, x + tl, y, tl || 0.0001);
+            ctx.closePath();
+        }
+
+        function drawQRStyled(canvas, text, QR_PX) {
+            const qr = qrcode(0, 'H');                       // koreksi error tertinggi agar logo aman
+            qr.addData(text, /^\d+$/.test(text) ? 'Numeric' : 'Byte');
+            qr.make();
+            const n = qr.getModuleCount();
+            const quiet = 3;
+            const cell = QR_PX / (n + quiet * 2);
+            canvas.width = QR_PX; canvas.height = QR_PX;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, QR_PX, QR_PX);
+            ctx.fillStyle = '#000';
+
+            const inEye = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+            const pos = v => Math.round((quiet + v) * cell);
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (inEye(r, c) || !qr.isDark(r, c)) continue;
+                    const x0 = pos(c), y0 = pos(r);
+                    ctx.fillRect(x0, y0, pos(c + 1) - x0, pos(r + 1) - y0);
+                }
+            }
+            // Tiga "mata" posisi dengan sudut daun (kiri-atas & kanan-bawah membulat)
+            function eye(col, row) {
+                const x = pos(col), y = pos(row);
+                const u = cell;
+                ctx.fillStyle = '#000';
+                roundRect(ctx, x, y, 7 * u, 7 * u, 2.4 * u, 0, 2.4 * u, 0); ctx.fill();
+                ctx.fillStyle = '#fff';
+                roundRect(ctx, x + u, y + u, 5 * u, 5 * u, 1.5 * u, 0, 1.5 * u, 0); ctx.fill();
+                ctx.fillStyle = '#000';
+                roundRect(ctx, x + 2 * u, y + 2 * u, 3 * u, 3 * u, 1.0 * u, 0, 1.0 * u, 0); ctx.fill();
+            }
+            eye(0, 0); eye(n - 7, 0); eye(0, n - 7);
+
+            // Logo sekolah di tengah
+            if (logoImg) {
+                const box = QR_PX * 0.2;
+                const sc = Math.min(box / logoImg.width, box / logoImg.height);
+                const w = logoImg.width * sc, h = logoImg.height * sc;
+                ctx.drawImage(logoImg, (QR_PX - w) / 2, (QR_PX - h) / 2, w, h);
+            }
+            return canvas;
+        }
+
+        // Render ulang QR beresolusi tinggi hanya saat diunduh
+        async function renderQRBlob(text) {
+            await logoReady;
+            const c = document.createElement('canvas');
+            drawQRStyled(c, text, QR_DOWNLOAD);
+            const blob = await new Promise(resolve => c.toBlob(resolve, 'image/png'));
+            c.width = c.height = 0;
+            return blob;
         }
 
         async function generateQR(data, canvasId) {
             try {
                 const canvas = document.getElementById(canvasId);
-                if (!canvas) {
-                    console.error('Canvas not found:', canvasId);
-                    return null;
-                }
-                
-                console.log('Generating QR for:', data, 'on canvas:', canvasId);
-                
-                // Method 1: Try QRious library
-                if (typeof QRious !== 'undefined') {
-                    const qr = new QRious({
-                        element: canvas,
-                        value: data,
-                        size: 150,
-                        background: 'white',
-                        foreground: 'black'
-                    });
-                    console.log('QR generated successfully with QRious for:', data);
-                    return canvas;
-                }
-                
-                // Method 2: Try qrcode-generator library
+                if (!canvas) { console.error('Canvas not found:', canvasId); return null; }
+                await logoReady;
                 if (typeof qrcode !== 'undefined') {
-                    const ctx = canvas.getContext('2d');
-                    canvas.width = 150;
-                    canvas.height = 150;
-                    
-                    const qr = qrcode(0, 'M');
-                    qr.addData(data);
-                    qr.make();
-                    
-                    const cellSize = 150 / qr.getModuleCount();
-                    for (let row = 0; row < qr.getModuleCount(); row++) {
-                        for (let col = 0; col < qr.getModuleCount(); col++) {
-                            ctx.fillStyle = qr.isDark(row, col) ? 'black' : 'white';
-                            ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
-                        }
-                    }
-                    console.log('QR generated successfully with qrcode-generator for:', data);
+                    return drawQRStyled(canvas, data, QR_PREVIEW);
+                }
+                // Cadangan bila library qrcode-generator gagal dimuat (tanpa logo)
+                if (typeof QRious !== 'undefined') {
+                    new QRious({ element: canvas, value: data, size: 150, background: 'white', foreground: 'black' });
                     return canvas;
                 }
-                
-                // Method 3: Fallback to API-based QR generation
-                console.log('Using API fallback for QR generation');
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                
-                return new Promise((resolve) => {
-                    img.onload = function() {
-                        const ctx = canvas.getContext('2d');
-                        canvas.width = 150;
-                        canvas.height = 150;
-                        ctx.drawImage(img, 0, 0, 150, 150);
-                        console.log('QR generated successfully with API for:', data);
-                        resolve(canvas);
-                    };
-                    img.onerror = function() {
-                        console.error('API QR generation failed for:', data);
-                        resolve(null);
-                    };
-                    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(data)}`;
-                });
-                
+                console.error('Tidak ada library QR yang tersedia');
+                return null;
             } catch (err) {
                 console.error('Error generating QR code:', err);
                 return null;
             }
         }
 
-        async function generateAllQR() {
+        // ===== Pilihan generate: Semua / Per Kelas / Per Siswa (atau Guru) =====
+        let mode = 'semua';
+        let pickedId = '';
+        let zipLabel = '';
+        const $ = id => document.getElementById(id);
+        const MODES = {
+            siswa: [['semua', 'Semua Siswa'], ['kelas', 'Per Kelas'], ['nama', 'Per Siswa (Nama + Kelas)']],
+            guru:  [['semua', 'Semua Guru'], ['nama', 'Per Guru']]
+        };
+
+        function initModePanel() {
+            mode = 'semua'; pickedId = '';
+            $('modeTabs').innerHTML = MODES[currentSection].map(m =>
+                '<button type="button" class="mode-tab' + (m[0] === mode ? ' active' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('');
+            $('modeTabs').querySelectorAll('.mode-tab').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+            $('lblNama').textContent = currentSection === 'siswa' ? 'Nama Siswa' : 'Nama Guru';
+            $('cariNama').value = ''; $('selKelas').value = '';
+            applyMode();
+        }
+        function setMode(m) {
+            mode = m; pickedId = ''; $('cariNama').value = '';
+            $('modeTabs').querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+            applyMode();
+        }
+        function applyMode() {
+            const siswa = currentSection === 'siswa';
+            $('fldKelas').style.display = (siswa && (mode === 'kelas' || mode === 'nama')) ? '' : 'none';
+            $('fldNama').style.display = (mode === 'nama') ? '' : 'none';
+            $('suggest').style.display = 'none';
+            updateCount();
+        }
+        function onKelasChange() { pickedId = ''; $('cariNama').value = ''; updateCount(); if (mode === 'nama') { $('cariNama').focus(); showSuggest(); } }
+
+        function getSelection() {
             const data = currentSection === 'siswa' ? siswaData : guruData;
-            const gridId = currentSection + '-grid';
-            const grid = document.getElementById(gridId);
+            if (mode === 'semua') return data;
+            if (mode === 'kelas') { const k = $('selKelas').value; return k ? data.filter(s => s.kelas === k) : []; }
+            return pickedId ? data.filter(s => s.id === pickedId) : [];
+        }
+        function updateCount() {
+            const n = getSelection().length;
+            const what = currentSection === 'siswa' ? 'siswa' : 'guru';
+            let msg = n + ' QR ' + what + ' akan dibuat';
+            if (mode === 'kelas' && !$('selKelas').value) msg = 'Pilih kelas terlebih dahulu';
+            if (mode === 'nama' && !pickedId) msg = 'Cari lalu pilih nama ' + what + ' dari daftar';
+            $('modeCount').textContent = msg;
+        }
 
-            console.log('Starting QR generation for:', currentSection, 'Data count:', data.length);
+        // Pencarian nama (data sudah ada di halaman)
+        let sItems = [], sIdx = -1;
+        function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+        function showSuggest() {
+            const q = $('cariNama').value.trim().toLowerCase();
+            const k = currentSection === 'siswa' ? $('selKelas').value : '';
+            let pool = currentSection === 'siswa' ? siswaData : guruData;
+            if (k) pool = pool.filter(s => s.kelas === k);
+            if (!q && !k) { $('suggest').innerHTML = '<div class="empty">Ketik nama' + (currentSection === 'siswa' ? ' atau pilih kelas dulu' : '') + '</div>'; $('suggest').style.display = ''; sItems = []; return; }
+            sItems = pool.filter(s => !q || s.nama.toLowerCase().includes(q)).slice(0, 12);
+            sIdx = -1;
+            $('suggest').innerHTML = sItems.length
+                ? sItems.map((s, i) => '<div class="item" data-i="' + i + '"><span>' + esc(s.nama) + '</span><small>' + esc(currentSection === 'siswa' ? s.kelasNama : (s.mata_pelajaran || '')) + '</small></div>').join('')
+                : '<div class="empty">Tidak ditemukan</div>';
+            $('suggest').style.display = '';
+        }
+        function pickItem(it) {
+            pickedId = it.id; $('cariNama').value = it.nama; $('suggest').style.display = 'none'; updateCount();
+        }
+        $('cariNama').addEventListener('input', () => { pickedId = ''; updateCount(); showSuggest(); });
+        $('cariNama').addEventListener('focus', showSuggest);
+        $('cariNama').addEventListener('keydown', e => {
+            const els = $('suggest').querySelectorAll('.item');
+            if (e.key === 'ArrowDown' && els.length) { e.preventDefault(); sIdx = (sIdx + 1) % els.length; }
+            else if (e.key === 'ArrowUp' && els.length) { e.preventDefault(); sIdx = (sIdx - 1 + els.length) % els.length; }
+            else if (e.key === 'Enter' && sIdx >= 0 && sItems[sIdx]) { e.preventDefault(); pickItem(sItems[sIdx]); return; }
+            else if (e.key === 'Escape') { $('suggest').style.display = 'none'; return; }
+            else return;
+            els.forEach((el, i) => el.classList.toggle('active', i === sIdx));
+        });
+        $('suggest').addEventListener('mousedown', e => {
+            const el = e.target.closest('.item');
+            if (el) { e.preventDefault(); pickItem(sItems[+el.dataset.i]); }
+        });
+        document.addEventListener('click', e => { if (!e.target.closest('#fldNama')) $('suggest').style.display = 'none'; });
 
-            if (data.length === 0) {
-                alert('No data found for ' + currentSection);
-                return;
-            }
+        async function generateAllQR() {
+            const data = getSelection();
+            const grid = document.getElementById(currentSection + '-grid');
 
-            // Show loading and progress
+            if (mode === 'kelas' && !$('selKelas').value) { alert('Pilih kelas terlebih dahulu.'); return; }
+            if (mode === 'nama' && !pickedId) { alert('Cari lalu pilih nama dari daftar yang muncul.'); return; }
+            if (data.length === 0) { alert('Tidak ada data untuk dibuat QR.'); return; }
+
+            // Label untuk nama file ZIP
+            const sect = currentSection.charAt(0).toUpperCase() + currentSection.slice(1);
+            if (mode === 'kelas') zipLabel = sect + '_Kelas_' + (data[0].kelasNama || data[0].kelas).replace(/[^a-zA-Z0-9]/g, '_');
+            else if (mode === 'nama') zipLabel = sect + '_' + data[0].nama.replace(/[^a-zA-Z0-9]/g, '_');
+            else zipLabel = sect;
+
             document.getElementById('loading').classList.add('show');
             document.getElementById('progressContainer').classList.add('show');
-            
-            // Clear previous QRs
             grid.innerHTML = '';
             generatedQRs = [];
+            allQRsGenerated = false;
+            document.getElementById('downloadAllBtn').disabled = true;
 
             const totalItems = data.length;
             let processedItems = 0;
 
             for (const item of data) {
-                console.log('Processing item:', item);
-                
-                // Create QR item container
                 const qrItem = document.createElement('div');
                 qrItem.className = 'qr-item';
-                
                 const canvasId = currentSection + '-qr-' + item.id.replace(/[^a-zA-Z0-9]/g, '');
-                console.log('Canvas ID:', canvasId);
-                
+                const safeNama = item.nama.replace(/'/g, "\\'");
+
                 qrItem.innerHTML = `
-                    <div class="qr-name">${item.nama}</div>
-                    <div class="qr-id">${currentSection === 'siswa' ? 'NIK' : 'NIP'}: ${item.id}</div>
+                    <div class="qr-name">${esc(item.nama)}</div>
+                    <div class="qr-id">${currentSection === 'siswa' ? 'NIK' : 'NIP'}: ${esc(item.id)}</div>
+                    ${currentSection === 'siswa' ? '<div class="qr-id" style="margin-top:-10px;">Kelas: ' + esc(item.kelasNama || '-') + '</div>' : ''}
                     <canvas id="${canvasId}" class="qr-canvas"></canvas>
-                    <button class="btn-download" onclick="downloadSingleQR('${canvasId}', '${item.nama.replace(/'/g, "\\'")}', '${item.id}')">
+                    <button class="btn-download" onclick="downloadSingleQR('${canvasId}', '${safeNama}', '${item.id.replace(/'/g, "\\'")}')">
                         <i class="fas fa-download"></i> Download
                     </button>
                 `;
-                
                 grid.appendChild(qrItem);
+                await new Promise(resolve => setTimeout(resolve, 0));
 
-                // Wait for DOM to be ready
-                await new Promise(resolve => setTimeout(resolve, 10));
-
-                // Generate QR code
                 const canvas = await generateQR(item.id, canvasId);
-                if (canvas) {
-                    generatedQRs.push({
-                        canvas: canvas,
-                        name: item.nama,
-                        id: item.id
-                    });
-                    console.log('QR added to collection for:', item.nama);
-                }
+                if (canvas) generatedQRs.push({ canvas: canvas, name: item.nama, id: item.id });
 
-                // Update progress
                 processedItems++;
                 const progress = Math.round((processedItems / totalItems) * 100);
                 document.getElementById('progressBar').style.width = progress + '%';
                 document.getElementById('progressText').textContent = progress + '%';
-                
-                // Small delay to prevent UI blocking
-                await new Promise(resolve => setTimeout(resolve, 50));
+                if (processedItems % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
             }
 
-            // Hide loading
             document.getElementById('loading').classList.remove('show');
             document.getElementById('progressContainer').classList.remove('show');
-            
             allQRsGenerated = true;
             document.getElementById('downloadAllBtn').disabled = false;
-            
-            console.log('QR generation completed. Total QRs:', generatedQRs.length);
         }
 
-        // Test function untuk debugging
+        // Uji cepat: satu QR contoh
         async function testQR() {
             const testGrid = document.getElementById(currentSection + '-grid');
             testGrid.innerHTML = `
                 <div class="qr-item">
                     <div class="qr-name">Test QR</div>
-                    <div class="qr-id">ID: 123456</div>
+                    <div class="qr-id">ID: 123456789012345</div>
                     <canvas id="test-canvas" class="qr-canvas"></canvas>
-                    <button class="btn-download">Test Download</button>
-                </div>
-            `;
-            
-            try {
-                console.log('Testing QR generation...');
-                
-                // Check if QRious is available
-                if (typeof QRious !== 'undefined') {
-                    console.log('Using QRious library');
-                    const qr = new QRious({
-                        element: document.getElementById('test-canvas'),
-                        value: '123456',
-                        size: 150,
-                        background: 'white',
-                        foreground: 'black'
-                    });
-                    console.log('Test QR generated successfully with QRious!');
-                } else if (typeof qrcode !== 'undefined') {
-                    console.log('Using qrcode-generator library');
-                    const canvas = document.getElementById('test-canvas');
-                    const ctx = canvas.getContext('2d');
-                    canvas.width = 150;
-                    canvas.height = 150;
-                    
-                    const qr = qrcode(0, 'M');
-                    qr.addData('123456');
-                    qr.make();
-                    
-                    const cellSize = 150 / qr.getModuleCount();
-                    for (let row = 0; row < qr.getModuleCount(); row++) {
-                        for (let col = 0; col < qr.getModuleCount(); col++) {
-                            ctx.fillStyle = qr.isDark(row, col) ? 'black' : 'white';
-                            ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
-                        }
-                    }
-                    console.log('Test QR generated successfully with qrcode-generator!');
-                } else {
-                    console.error('No QR library available');
-                    alert('QR Code libraries not loaded properly');
-                }
-            } catch (err) {
-                console.error('Test QR failed:', err);
-                alert('Test QR generation failed: ' + err.message);
-            }
+                </div>`;
+            const c = await generateQR('123456789012345', 'test-canvas');
+            if (!c) alert('QR Code libraries not loaded properly');
         }
 
-        function downloadSingleQR(canvasId, name, id) {
-            const canvas = document.getElementById(canvasId);
-            canvas.toBlob(function(blob) {
-                const fileName = `QR_${currentSection}_${name.replace(/[^a-zA-Z0-9]/g, '_')}_${id.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-                saveAs(blob, fileName);
-            });
+        async function downloadSingleQR(canvasId, name, id) {
+            const blob = await renderQRBlob(id);
+            const fileName = `QR_${currentSection}_${name.replace(/[^a-zA-Z0-9]/g, '_')}_${id.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
+            saveAs(blob, fileName);
         }
 
         async function downloadAllQR() {
@@ -841,16 +940,14 @@ $t_guru = mysqli_num_rows($s_guru);
             }
 
             const zip = new JSZip();
-            const folder = zip.folder(`QR_Codes_${currentSection.charAt(0).toUpperCase() + currentSection.slice(1)}`);
+            const folder = zip.folder(`QR_Codes_${zipLabel || (currentSection.charAt(0).toUpperCase() + currentSection.slice(1))}`);
 
             // Show loading
             document.getElementById('loading').classList.add('show');
 
             for (const qr of generatedQRs) {
                 try {
-                    const blob = await new Promise(resolve => {
-                        qr.canvas.toBlob(resolve);
-                    });
+                    const blob = await renderQRBlob(qr.id);
                     
                     const fileName = `QR_${currentSection}_${qr.name.replace(/[^a-zA-Z0-9]/g, '_')}_${qr.id.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
                     folder.file(fileName, blob);
@@ -861,7 +958,7 @@ $t_guru = mysqli_num_rows($s_guru);
 
             try {
                 const content = await zip.generateAsync({type: 'blob'});
-                const fileName = `QR_Codes_${currentSection.charAt(0).toUpperCase() + currentSection.slice(1)}_${new Date().toISOString().split('T')[0]}.zip`;
+                const fileName = `QR_Codes_${zipLabel || (currentSection.charAt(0).toUpperCase() + currentSection.slice(1))}_${new Date().toISOString().split('T')[0]}.zip`;
                 saveAs(content, fileName);
             } catch (err) {
                 console.error('Error creating zip:', err);
@@ -871,6 +968,8 @@ $t_guru = mysqli_num_rows($s_guru);
             // Hide loading
             document.getElementById('loading').classList.remove('show');
         }
+
+        initModePanel();
     </script>
 </body>
 
