@@ -1407,7 +1407,7 @@ $skr = date('Y-m-d');
                 }
                 window.open(url, '_blank');
             } else if (format === 'pdf') {
-                url = `absensi_guru_export_pdf_direct.php?month=${selectedMonth}&download=1`;
+                url = `absensi_guru_export_monthly_direct.php?month=${selectedMonth}&download=1`;
                 if (selectedMapel) {
                     url += `&mata_pelajaran=${encodeURIComponent(selectedMapel)}`;
                 }
@@ -1435,7 +1435,7 @@ $skr = date('Y-m-d');
             
             if (choice) {
                 // Direct PDF view
-                window.open(`absensi_guru_export_pdf_direct.php?${dateParam}`, '_blank');
+                window.open((filterType === 'daily' ? 'absensi_guru_export_pdf_direct.php' : 'absensi_guru_export_monthly_direct.php') + `?${dateParam}`, '_blank');
             } else {
                 // Force download
                 window.open(`absensi_guru_export_pdf_force.php?${dateParam}`, '_blank');
