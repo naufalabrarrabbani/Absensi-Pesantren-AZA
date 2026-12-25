@@ -512,6 +512,10 @@ $d_aplikasi = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELEC
                     <i class="fas fa-clipboard-list"></i>
                     <span>Absensi</span>
                 </a>
+                <a href="pulang_massal_modern.php" class="sidebar-item" onclick="toggleActive(this)">
+                    <i class="fas fa-door-open"></i>
+                    <span>Jam Pulang Massal</span>
+                </a>
                 <a href="rekap_custom_modern.php" class="sidebar-item" onclick="toggleActive(this)">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Rekap Custom</span>

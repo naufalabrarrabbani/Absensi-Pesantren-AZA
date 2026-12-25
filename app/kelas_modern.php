@@ -381,6 +381,10 @@ if (!$classes_query) {
             <i class="fas fa-calendar-check"></i>
             <span>Absensi Guru</span>
         </a>
+        <a href="pulang_massal_modern.php" class="sidebar-item">
+            <i class="fas fa-door-open"></i>
+            <span>Jam Pulang Massal</span>
+        </a>
         <a href="rekap_custom_modern.php" class="sidebar-item">
             <i class="fas fa-calendar-alt"></i>
             <span>Rekap Custom</span>
