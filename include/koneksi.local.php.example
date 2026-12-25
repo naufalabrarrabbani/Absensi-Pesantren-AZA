@@ -1,0 +1,7 @@
+<?php
+// Salin file ini menjadi koneksi.local.php di SERVER (Hostinger) lalu isi
+// kredensial database production. Jangan di-commit.
+$srvr = "localhost";
+$db   = "u123456789_absensi";   // nama database Hostinger
+$usr  = "u123456789_user";      // user database Hostinger
+$pwd  = "ISI_PASSWORD_DI_SINI";

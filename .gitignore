@@ -150,3 +150,8 @@ sess_*
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Production DB override (server only)
+include/koneksi.local.php
+app/include/koneksi.local.php
+!include/koneksi.local.php.example
