@@ -101,11 +101,12 @@ $filename = 'Laporan_Absensi_Guru_Harian_' . date('d-m-Y', strtotime($selected_d
 <html>
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Absensi Guru Harian - <?= date('d F Y', strtotime($selected_date)) ?></title>
     <style>
         @media print {
             @page { 
-                size: A4; 
+                size: A4 portrait; 
                 margin: 15mm;
             }
             body { -webkit-print-color-adjust: exact; }
@@ -261,6 +262,33 @@ $filename = 'Laporan_Absensi_Guru_Harian_' . date('d-m-Y', strtotime($selected_d
         
         @media print {
             .print-controls { display: none; }
+        }
+    </style>
+    <style id="portrait-mobile">
+        /* Portrait: cetak A4 portrait, tampilan layar selebar kertas A4 */
+        @media print { @page { size: A4 portrait; margin: 10mm; } }
+        @media screen {
+            body { max-width: 820px; margin-left: auto; margin-right: auto; padding: 12px; }
+            .print-controls { position: static !important; display: flex; gap: 8px; justify-content: center; margin: 0 0 14px 0; box-shadow: none; background: #f1f3f9; border: 0; }
+            .print-controls button { margin: 0; flex: 0 1 auto; }
+        }
+        /* HP */
+        @media screen and (max-width: 640px) {
+            body { padding: 8px; font-size: 12px; }
+            .print-controls button { flex: 1; padding: 11px 6px; font-size: 13px; }
+            .header h1 { font-size: 17px; }
+            .header h2 { font-size: 12px; }
+            .info-table, .data-table, .stats-table { width: 100% !important; }
+            .info-table td { font-size: 11px; padding: 6px; }
+            .info-table td:first-child { width: 90px; }
+            /* sembunyikan NISN/NIP (kolom 2) dan Keterangan (kolom 8) */
+            .data-table th:nth-child(2), .data-table td:nth-child(2),
+            .data-table th:nth-child(8), .data-table td:nth-child(8) { display: none; }
+            .data-table th { width: auto !important; font-size: 10px; padding: 7px 3px; }
+            .data-table td { font-size: 11px; padding: 7px 3px; }
+            .stats-table th { font-size: 11px; }
+            .stats-table td { font-size: 11px; padding: 7px 6px; }
+            .footer { font-size: 9px; }
         }
     </style>
 </head>

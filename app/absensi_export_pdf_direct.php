@@ -70,6 +70,7 @@ ob_start();
 <html>
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Absensi</title>
     <style>
         body {
@@ -205,6 +206,30 @@ ob_start();
             .container { padding: 10px; }
         }
     </style>
+    <style id="portrait-mobile">
+        /* Portrait: cetak A4 portrait, tampilan layar selebar kertas A4 */
+        @media print { @page { size: A4 portrait; margin: 10mm; } }
+        @media screen { .container { max-width: 820px; } }
+        .tot-mobile { display: none; }
+        /* HP */
+        @media screen and (max-width: 640px) {
+            .container { padding: 10px; }
+            .buttons { padding: 10px; }
+            .buttons p { font-size: 12px; }
+            .btn { padding: 11px 16px; font-size: 13px; }
+            .header h1 { font-size: 17px; }
+            .header h2 { font-size: 13px; }
+            .container > table { font-size: 10px; }
+            .container > table th { width: auto !important; font-size: 9px; padding: 7px 2px; }
+            .container > table td { padding: 7px 2px; }
+            /* sembunyikan NISN/NIP (kolom 2) */
+            .container > table th:nth-child(2), .container > table tr:not(.total-row) td:nth-child(2) { display: none; }
+            .tot-desktop { display: none; }
+            .tot-mobile { display: table-cell; }
+            .summary { padding: 10px; }
+            .summary-table td { padding: 4px 8px 4px 0; }
+        }
+    </style>
 </head>
 <body>
     <div class="container">
@@ -298,7 +323,8 @@ ob_start();
                 </tr>
                 <?php } ?>
                 <tr class="total-row">
-                    <td colspan="4"><strong>TOTAL</strong></td>
+                    <td colspan="4" class="tot-desktop"><strong>TOTAL</strong></td>
+                    <td colspan="3" class="tot-mobile"><strong>TOTAL</strong></td>
                     <td><strong><?= $grand_total_hadir; ?></strong></td>
                     <td><strong><?= $grand_total_ijin; ?></strong></td>
                     <td><strong><?= $grand_total_sakit; ?></strong></td>

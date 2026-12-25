@@ -439,7 +439,7 @@ $presets = [
         .preset-btn { border-radius: 20px; font-size: 13px; padding: 4px 14px; }
         .print-only { display: none; }
         @media print {
-            @page { size: A4 landscape; margin: 12mm; }
+            @page { size: A4 <?= $rincian ? 'landscape' : 'portrait'; ?>; margin: 10mm; }
             .sidebar, .no-print { display: none !important; }
             .main-content { margin-left: 0; padding: 0; }
             body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
